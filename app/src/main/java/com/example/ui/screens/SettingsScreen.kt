@@ -23,8 +23,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.DashboardCustomize
+import androidx.compose.material.icons.filled.ScreenLockPortrait
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SimCard
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Fingerprint
@@ -39,13 +41,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,7 +63,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.math.roundToInt
 import com.example.BuildConfig
+import com.example.data.AppSettings
 import com.example.data.BoolSetting
 import com.example.data.PinVault
 import com.example.qvaApp
@@ -92,6 +99,10 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val vibrate by settings.vibrateOnUssd.flow.collectAsStateWithLifecycle()
     val confirmTransfers by settings.confirmTransfers.flow.collectAsStateWithLifecycle()
     val showCodes by settings.showUssdCodes.flow.collectAsStateWithLifecycle()
+    val lockPortrait by settings.lockPortrait.flow.collectAsStateWithLifecycle()
+    val ignoreSystemFont by settings.ignoreSystemFontScale.flow.collectAsStateWithLifecycle()
+    val textScale by settings.textScale.flow.collectAsStateWithLifecycle()
+    val uiScale by settings.uiScale.flow.collectAsStateWithLifecycle()
     val requireAuth by settings.requireAuthForTransfer.flow.collectAsStateWithLifecycle()
 
     var showOperationPicker by remember { mutableStateOf(false) }
@@ -216,6 +227,54 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     checked = showCodes,
                     onCheckedChange = { settings.showUssdCodes.value = it }
                 )
+            }
+
+            GroupTitle("Accesibilidad")
+            AppCard {
+                SwitchRow(
+                    icon = Icons.Default.ScreenLockPortrait,
+                    iconBg = accents.blueBg,
+                    iconTint = accents.blueFg,
+                    title = "Bloquear en vertical",
+                    subtitle = "La app no gira aunque el teléfono tenga la rotación activada",
+                    checked = lockPortrait,
+                    onCheckedChange = { settings.lockPortrait.value = it }
+                )
+                Divider16()
+                SwitchRow(
+                    icon = Icons.Default.TextFields,
+                    iconBg = accents.purpleBg,
+                    iconTint = accents.purpleFg,
+                    title = "Ignorar el tamaño de letra del sistema",
+                    subtitle = "El texto de la app no cambia con el tamaño de letra del teléfono",
+                    checked = ignoreSystemFont,
+                    onCheckedChange = { settings.ignoreSystemFontScale.value = it }
+                )
+                Divider16()
+                ScaleSlider(
+                    title = "Tamaño de letra",
+                    value = textScale,
+                    range = AppSettings.TEXT_SCALE_MIN..AppSettings.TEXT_SCALE_MAX,
+                    onCommit = { settings.textScale.value = it }
+                )
+                Divider16()
+                ScaleSlider(
+                    title = "Tamaño de elementos",
+                    value = uiScale,
+                    range = AppSettings.UI_SCALE_MIN..AppSettings.UI_SCALE_MAX,
+                    onCommit = { settings.uiScale.value = it }
+                )
+                Divider16()
+                TextButton(
+                    onClick = {
+                        settings.textScale.value = 1f
+                        settings.uiScale.value = 1f
+                    },
+                    enabled = textScale != 1f || uiScale != 1f,
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .padding(horizontal = 8.dp)
+                ) { Text("Restablecer tamaños") }
             }
 
             GroupTitle("Seguridad")
@@ -463,6 +522,37 @@ private fun NavigationRow(
             Icons.Outlined.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** Control de escala: el valor se aplica al soltar, para que la pantalla no cambie bajo el dedo. */
+@Composable
+private fun ScaleSlider(title: String, value: Float, range: ClosedFloatingPointRange<Float>, onCommit: (Float) -> Unit) {
+    var draft by remember(value) { mutableFloatStateOf(value) }
+    val step = 0.05f
+    val steps = ((range.endInclusive - range.start) / step).roundToInt() - 1
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                "${(draft * 100).roundToInt()}%",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Slider(
+            value = draft,
+            onValueChange = { draft = it },
+            onValueChangeFinished = { onCommit((draft / step).roundToInt() * step) },
+            valueRange = range,
+            steps = steps
         )
     }
 }

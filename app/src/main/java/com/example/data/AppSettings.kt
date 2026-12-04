@@ -23,6 +23,23 @@ class BoolSetting(
         }
 }
 
+/** Ajuste decimal observable y persistente. */
+class FloatSetting(
+    private val prefs: SharedPreferences,
+    private val key: String,
+    default: Float
+) {
+    private val _flow = MutableStateFlow(prefs.getFloat(key, default))
+    val flow: StateFlow<Float> = _flow.asStateFlow()
+
+    var value: Float
+        get() = _flow.value
+        set(newValue) {
+            _flow.value = newValue
+            prefs.edit().putFloat(key, newValue).apply()
+        }
+}
+
 /** Ajustes de la app. Las claves se mantienen iguales a las versiones anteriores. */
 class AppSettings(context: Context) {
     private val prefs = context.applicationContext
@@ -34,4 +51,17 @@ class AppSettings(context: Context) {
     val confirmTransfers = BoolSetting(prefs, "pref_confirm_transfers", true)
     val showUssdCodes = BoolSetting(prefs, "pref_show_ussd_codes", true)
     val requireAuthForTransfer = BoolSetting(prefs, "pref_require_auth_transfer", false)
+
+    // Accesibilidad
+    val lockPortrait = BoolSetting(prefs, "pref_lock_portrait", false)
+    val ignoreSystemFontScale = BoolSetting(prefs, "pref_ignore_system_font_scale", true)
+    val textScale = FloatSetting(prefs, "pref_text_scale", 1f)
+    val uiScale = FloatSetting(prefs, "pref_ui_scale", 1f)
+
+    companion object {
+        const val TEXT_SCALE_MIN = 0.8f
+        const val TEXT_SCALE_MAX = 1.6f
+        const val UI_SCALE_MIN = 0.8f
+        const val UI_SCALE_MAX = 1.3f
+    }
 }

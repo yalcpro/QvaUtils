@@ -21,3 +21,7 @@ Se añaden desde **Ajustes → Añadir widgets** o desde el menú de widgets del
 - Se marcan con el marcador del sistema, así la respuesta y las preguntas del operador (por ejemplo, el monto) las muestra el teléfono tal cual.
 - El destino se puede elegir de los contactos (se quita el prefijo +53 y se usan solo los 8 dígitos).
 - **Ajustes → Seguridad:** exigir huella, rostro o contraseña del dispositivo para transferir (desactivado por defecto). Al activarla se puede guardar la clave de transferencia, cifrada en el dispositivo; al desactivarla se borra.
+
+## Accesibilidad y herramientas
+- **Ajustes → Accesibilidad:** bloquear la app en vertical (apagado por defecto), ignorar el tamaño de letra del sistema, y escalar por separado la letra y los elementos de la app.
+- **Herramientas:** llamadas normales, con `*99` (cobro revertido a otro móvil nacional), privadas (`#31#`) y de emergencia (104 ambulancia, 105 bomberos, 106 policía).

@@ -1,6 +1,7 @@
 package com.example
 
 import android.Manifest
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -23,10 +24,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,13 +68,16 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.AppSettings
 import com.example.ui.components.EditSimNumberDialog
 import com.example.ui.components.SimSelectorTopBarButton
 import com.example.ui.components.SimSwitcherDialog
 import com.example.ui.screens.ConsultasRoute
+import com.example.ui.screens.HerramientasScreen
 import com.example.ui.screens.OperacionesScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.QvaUtilsTheme
+import com.example.util.findFragmentActivity
 import com.example.ui.viewmodel.ConsultasViewModel
 import com.example.widget.WidgetRefresher
 
@@ -79,31 +85,46 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Orientación antes de dibujar, para que no haya un giro visible al abrir.
+        requestedOrientation = orientationFor(qvaApp.settings.lockPortrait.value)
         WidgetRefresher.refreshAll(this)
         setContent {
             QvaUtilsTheme {
-                LimitedFontScale { QvaUtilsApp() }
+                AppScale { QvaUtilsApp() }
             }
         }
     }
 }
 
+private fun orientationFor(lockPortrait: Boolean) =
+    if (lockPortrait) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+
 /**
- * Respeta el tamaño de letra del sistema hasta 1.4x. Por encima, los diseños dejan de caber
- * y todo se deforma, así que se limita ahí.
+ * Escala de la app: tamaño de letra y de elementos elegidos en Ajustes → Accesibilidad.
+ * Por defecto ignora el tamaño de letra del sistema; si se desactiva esa opción se respeta hasta 1.4x,
+ * porque por encima los diseños dejan de caber.
  */
 @Composable
-private fun LimitedFontScale(content: @Composable () -> Unit) {
-    val density = LocalDensity.current
-    CompositionLocalProvider(
-        LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(MAX_FONT_SCALE)),
-        content = content
-    )
+private fun AppScale(content: @Composable () -> Unit) {
+    val settings = LocalContext.current.qvaApp.settings
+    val ignoreSystem by settings.ignoreSystemFontScale.flow.collectAsStateWithLifecycle()
+    val textScale by settings.textScale.flow.collectAsStateWithLifecycle()
+    val uiScale by settings.uiScale.flow.collectAsStateWithLifecycle()
+    val base = LocalDensity.current
+    val density = remember(base.density, base.fontScale, ignoreSystem, textScale, uiScale) {
+        val system = if (ignoreSystem) 1f else base.fontScale.coerceAtMost(MAX_FONT_SCALE)
+        Density(
+            density = base.density * uiScale.coerceIn(AppSettings.UI_SCALE_MIN, AppSettings.UI_SCALE_MAX),
+            fontScale = system * textScale.coerceIn(AppSettings.TEXT_SCALE_MIN, AppSettings.TEXT_SCALE_MAX)
+        )
+    }
+    CompositionLocalProvider(LocalDensity provides density, content = content)
 }
 
 private const val MAX_FONT_SCALE = 1.4f
 private const val TAB_CONSULTAS = 0
 private const val TAB_OPERACIONES = 1
+private const val TAB_HERRAMIENTAS = 2
 
 private fun requiredPermissions(): Array<String> = buildList {
     add(Manifest.permission.CALL_PHONE)
@@ -152,6 +173,11 @@ fun QvaUtilsApp() {
         if (!callPermissionGranted()) requestPermissions()
     }
 
+    val lockPortrait by app.settings.lockPortrait.flow.collectAsStateWithLifecycle()
+    LaunchedEffect(lockPortrait) {
+        context.findFragmentActivity()?.requestedOrientation = orientationFor(lockPortrait)
+    }
+
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_CONSULTAS) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
@@ -161,6 +187,7 @@ fun QvaUtilsApp() {
     // Las listas viven aquí para conservar el desplazamiento al cambiar de pestaña.
     val consultasListState = rememberLazyListState()
     val operacionesListState = rememberLazyListState()
+    val herramientasListState = rememberLazyListState()
 
     if (showSimSwitcher && availableSims.size > 1) {
         SimSwitcherDialog(
@@ -224,7 +251,11 @@ fun QvaUtilsApp() {
                                 )
                             }
                             Text(
-                                text = if (selectedTab == TAB_CONSULTAS) "Consultas" else "Operaciones",
+                                text = when (selectedTab) {
+                                    TAB_CONSULTAS -> "Consultas"
+                                    TAB_OPERACIONES -> "Operaciones"
+                                    else -> "Herramientas"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -259,7 +290,7 @@ fun QvaUtilsApp() {
                                 contentDescription = null
                             )
                         },
-                        label = { Text("Consultas", maxLines = 1, fontWeight = FontWeight.Medium) }
+                        label = { Text("Consultas", maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium) }
                     )
                     NavigationBarItem(
                         selected = selectedTab == TAB_OPERACIONES,
@@ -270,7 +301,18 @@ fun QvaUtilsApp() {
                                 contentDescription = null
                             )
                         },
-                        label = { Text("Operaciones", maxLines = 1, fontWeight = FontWeight.Medium) }
+                        label = { Text("Operaciones", maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium) }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == TAB_HERRAMIENTAS,
+                        onClick = { selectedTab = TAB_HERRAMIENTAS },
+                        icon = {
+                            Icon(
+                                if (selectedTab == TAB_HERRAMIENTAS) Icons.Filled.Build else Icons.Outlined.Build,
+                                contentDescription = null
+                            )
+                        },
+                        label = { Text("Herramientas", maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium) }
                     )
                 }
             }
@@ -297,10 +339,16 @@ fun QvaUtilsApp() {
                     listState = consultasListState,
                     modifier = contentModifier
                 )
-                else -> OperacionesScreen(
+                TAB_OPERACIONES -> OperacionesScreen(
                     hasPermission = hasCallPermission,
                     onRequestPermission = requestPermissions,
                     listState = operacionesListState,
+                    modifier = contentModifier
+                )
+                else -> HerramientasScreen(
+                    hasPermission = hasCallPermission,
+                    onRequestPermission = requestPermissions,
+                    listState = herramientasListState,
                     modifier = contentModifier
                 )
             }
