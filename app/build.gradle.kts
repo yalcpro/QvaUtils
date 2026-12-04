@@ -24,8 +24,8 @@ android {
     applicationId = "cu.qvautils"
     minSdk = 24
     targetSdk = 36
-    versionCode = 9
-    versionName = "1.6"
+    versionCode = 10
+    versionName = "1.6.1"
   }
 
   signingConfigs {
@@ -84,6 +84,10 @@ dependencies {
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.biometric)
+  // Versiones explícitas: biometric 1.1.0 trae fragment 1.2.5 y appcompat 1.2.0, que chocan con
+  // activity 1.10 / lifecycle 2.8 y pueden cerrar la app al abrirla.
+  implementation(libs.androidx.fragment.ktx)
+  implementation(libs.androidx.appcompat)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.viewmodel.compose)

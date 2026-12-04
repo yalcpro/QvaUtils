@@ -26,6 +26,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Informe de errores: se abre en un proceso aparte si la app falla -->
+        <activity
+            android:name=".CrashActivity"
+            android:exported="false"
+            android:process=":crash"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
         <!-- Widget 4x1 de saldo, datos y voz -->
         <receiver
             android:name=".widget.QvaUtilsWidgetProvider"
