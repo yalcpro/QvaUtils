@@ -55,9 +55,7 @@ class SpeedMeterService : Service() {
     private var dataOn = false
     private var dismissedByUser = false     // quitado arrastrándolo; vuelve con la próxima conexión
     private var visible = false
-    private var stableCount = 0
     private var lastTotal = -1L
-    private val samples = ArrayDeque<Long>()
     private var callbackRegistered = false
 
     private val removeAfterDrop = Runnable {
@@ -80,8 +78,6 @@ class SpeedMeterService : Service() {
                 if (!dataOn) {
                     dataOn = true
                     dismissedByUser = false
-                    samples.clear()
-                    stableCount = 0
                     lastTotal = -1L
                 }
             }
@@ -160,18 +156,10 @@ class SpeedMeterService : Service() {
         if (rx == TrafficStats.UNSUPPORTED.toLong() || tx == TrafficStats.UNSUPPORTED.toLong()) return
         val total = rx + tx
         if (lastTotal >= 0) {
+            // Siempre visible mientras haya datos móviles: sin rango mínimo de velocidad.
             val delta = (total - lastTotal).coerceAtLeast(0)
-            samples.addLast(delta)
-            while (samples.size > SpeedMath.WINDOW) samples.removeFirst()
-            val avg = SpeedMath.average(samples.toList())
-            stableCount = if (avg >= SpeedMath.HIDE_BELOW_BPS) stableCount + 1 else 0
-            val shouldShow = samples.size >= 2 && SpeedMath.nextVisible(visible, avg, stableCount)
-            if (shouldShow) {
-                showBubble()
-                bubble?.text = SpeedMath.format(delta)
-            } else {
-                removeBubble()
-            }
+            showBubble()
+            bubble?.text = SpeedMath.format(delta)
         }
         lastTotal = total
     }
@@ -338,16 +326,11 @@ class SpeedMeterService : Service() {
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val stop = PendingIntent.getService(
-            this, 1, Intent(this, SpeedMeterService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
         val n: Notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
             .setContentTitle("Medidor de velocidad activo")
             .setContentText("Se muestra mientras uses datos móviles")
             .setContentIntent(open)
-            .addAction(0, "Apagar", stop)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .build()

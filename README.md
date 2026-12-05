@@ -31,9 +31,9 @@ El repo incluye `debug.keystore` (alias `androiddebugkey`, contraseña `android`
 
 ## Medidor de velocidad (v1.8)
 Ajustes → Medidor de velocidad (apagado por defecto). Muestra un botón flotante con la velocidad de los datos móviles.
-- Requiere el permiso «Mostrar sobre otras apps» y usa un servicio en primer plano con notificación mínima (botón «Apagar»).
+- Requiere el permiso «Mostrar sobre otras apps» y usa un servicio en primer plano con notificación mínima (sin botón; se apaga desde Ajustes).
 - Se quita 5 s después de apagar los datos móviles y reaparece al volver a conectarse.
-- Si el promedio (5 s) está por debajo de 600 B/s se oculta; reaparece tras ~4 s de red estable.
+- Siempre visible mientras haya datos móviles (sin rango mínimo de velocidad).
 - Arrástralo hasta la zona inferior central para quitarlo (vuelve en la próxima conexión de datos).
 
 ## Nauta (v1.9)
@@ -41,3 +41,10 @@ QvaNauta quedó integrada: Herramientas → Nauta (cuentas Wi-Fi, conectar, cerr
 - Las cuentas se guardan cifradas con el Android Keystore (sin dependencias extra).
 - Los endpoints del portal (`secure.etecsa.net:8443`) están sin verificar en una red NAUTA real.
 - Tras 15 s sin Wi-Fi la sesión se detiene; si falla el cierre, el contador se detiene a los 3 s.
+
+## v1.9.1
+- Medidores de velocidad (datos móviles y Wi-Fi/Nauta) juntos en Ajustes; sin rango mínimo.
+- Widgets de Nauta junto al resto en «Añadir widgets»; sin tamaños en los nombres.
+- Widgets 1x1: cuadro visible de 56 dp, como un icono del launcher.
+- Nauta: botón de volver, ver/ocultar contraseña, sin autocorrección, espacios recortados, autenticación opcional para editar cuentas (Seguridad).
+- Tema: Predeterminado del dispositivo / Claro / Oscuro (al final de Ajustes).

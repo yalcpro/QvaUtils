@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Wifi
@@ -39,6 +40,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -56,6 +64,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.nauta.Account
+import com.example.qvaApp
+import com.example.util.Authenticator
+import com.example.util.findFragmentActivity
 import com.example.nauta.NautaAccountStore
 import com.example.nauta.NautaPrefs
 import com.example.nauta.NautaService
@@ -125,6 +136,31 @@ fun NautaScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 
+    /** Editar una cuenta puede exigir huella, rostro o bloqueo del dispositivo (Ajustes → Seguridad). */
+    fun requestEdit(account: Account) {
+        val proceed = { editing = account; showForm = true }
+        if (!context.qvaApp.settings.requireAuthForNautaEdit.value) {
+            proceed()
+            return
+        }
+        val activity = context.findFragmentActivity()
+        if (activity == null || !Authenticator.isAvailable(context)) {
+            Toast.makeText(
+                context,
+                "Configura un bloqueo de pantalla o huella en el teléfono, o desactiva la seguridad en Ajustes.",
+                Toast.LENGTH_LONG
+            ).show()
+        } else {
+            Authenticator.authenticate(
+                activity,
+                title = "Autoriza la edición",
+                subtitle = "Usa tu huella, rostro o el bloqueo del dispositivo",
+                onSuccess = proceed,
+                onError = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+            )
+        }
+    }
+
     fun connect(account: Account) {
         if (NautaPrefs.loadSession(context) != null) {
             Toast.makeText(context, "Ya hay una sesión activa. Ciérrala primero.", Toast.LENGTH_SHORT).show()
@@ -147,6 +183,14 @@ fun NautaScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item(key = "back", contentType = "back") {
+            TextButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Herramientas")
+            }
+        }
+
         item(key = "status", contentType = "status") {
             AppCard {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -309,7 +353,7 @@ fun NautaScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             title = { Text(account.alias) },
             text = { Text(account.username) },
             confirmButton = {
-                TextButton(onClick = { optionsFor = null; editing = account; showForm = true }) { Text("Editar") }
+                TextButton(onClick = { optionsFor = null; requestEdit(account) }) { Text("Editar") }
             },
             dismissButton = {
                 TextButton(onClick = { optionsFor = null; deleting = account }) { Text("Eliminar") }
@@ -334,7 +378,7 @@ fun NautaScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             existing = editing,
             onDismiss = { showForm = false },
             onSave = { alias, user, pass ->
-                store.save(Account(editing?.id ?: store.newId(), alias, user, pass))
+                store.save(Account(editing?.id ?: store.newId(), alias.trim(), user.trim(), pass.trim()))
                 showForm = false
                 reload()
             }
@@ -352,6 +396,7 @@ private fun AccountFormDialog(
     var alias by remember { mutableStateOf(existing?.alias.orEmpty()) }
     var user by remember { mutableStateOf(existing?.username.orEmpty()) }
     var pass by remember { mutableStateOf(existing?.password.orEmpty()) }
+    var showPass by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -359,21 +404,49 @@ private fun AccountFormDialog(
         title = { Text(if (existing == null) "Añadir cuenta" else "Editar cuenta") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(alias, { alias = it }, label = { Text("Nombre (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(user, { user = it }, label = { Text("usuario@nauta.com.cu") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
-                    pass, { pass = it }, label = { Text("Contraseña") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
+                    alias, { alias = it }, label = { Text("Nombre (opcional)") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                // Sin autocorrección ni mayúsculas automáticas; los espacios al inicio no se admiten.
+                OutlinedTextField(
+                    user, { user = it.trimStart() }, label = { Text("usuario@nauta.com.cu") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    pass, { pass = it.trimStart() }, label = { Text("Contraseña") }, singleLine = true,
+                    visualTransformation = if (showPass) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false
+                    ),
+                    trailingIcon = {
+                        IconButton(onClick = { showPass = !showPass }) {
+                            Icon(
+                                if (showPass) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (showPass) "Ocultar contraseña" else "Mostrar contraseña"
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 val u = user.trim()
-                if (u.isEmpty() || pass.isEmpty()) {
+                val pw = pass.trim()
+                if (u.isEmpty() || pw.isEmpty()) {
                     Toast.makeText(context, "Escribe usuario y contraseña", Toast.LENGTH_SHORT).show()
                 } else {
-                    onSave(alias.trim().ifEmpty { u.substringBefore('@') }, u, pass)
+                    onSave(alias.trim().ifEmpty { u.substringBefore('@') }, u, pw)
                 }
             }) { Text("Guardar") }
         },

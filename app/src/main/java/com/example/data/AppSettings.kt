@@ -40,6 +40,23 @@ class FloatSetting(
         }
 }
 
+/** Ajuste entero observable y persistente. */
+class IntSetting(
+    private val prefs: SharedPreferences,
+    private val key: String,
+    default: Int
+) {
+    private val _flow = MutableStateFlow(prefs.getInt(key, default))
+    val flow: StateFlow<Int> = _flow.asStateFlow()
+
+    var value: Int
+        get() = _flow.value
+        set(newValue) {
+            _flow.value = newValue
+            prefs.edit().putInt(key, newValue).apply()
+        }
+}
+
 /** Ajustes de la app. Las claves se mantienen iguales a las versiones anteriores. */
 class AppSettings(context: Context) {
     private val prefs = context.applicationContext
@@ -56,6 +73,8 @@ class AppSettings(context: Context) {
     val nautaFloatingLogout = BoolSetting(prefs, "pref_nauta_floating_logout", false)
     val nautaFloatingSpeed = BoolSetting(prefs, "pref_nauta_floating_speed", false)
     val speedMeter = BoolSetting(prefs, "pref_speed_meter", false)
+    val requireAuthForNautaEdit = BoolSetting(prefs, "pref_require_auth_nauta_edit", false)
+    val themeMode = IntSetting(prefs, "pref_theme_mode", THEME_SYSTEM)
     val requireAuthForTransfer = BoolSetting(prefs, "pref_require_auth_transfer", false)
 
     // Accesibilidad
@@ -65,6 +84,10 @@ class AppSettings(context: Context) {
     val uiScale = FloatSetting(prefs, "pref_ui_scale", 1f)
 
     companion object {
+        const val THEME_SYSTEM = 0
+        const val THEME_LIGHT = 1
+        const val THEME_DARK = 2
+
         const val TEXT_SCALE_MIN = 0.8f
         const val TEXT_SCALE_MAX = 1.6f
         const val UI_SCALE_MIN = 0.8f

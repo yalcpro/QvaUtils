@@ -51,6 +51,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -112,6 +113,8 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val uiScale by settings.uiScale.flow.collectAsStateWithLifecycle()
     val requireAuth by settings.requireAuthForTransfer.flow.collectAsStateWithLifecycle()
     val speedMeter by settings.speedMeter.flow.collectAsStateWithLifecycle()
+    val requireAuthNauta by settings.requireAuthForNautaEdit.flow.collectAsStateWithLifecycle()
+    val themeMode by settings.themeMode.flow.collectAsStateWithLifecycle()
     var waitingOverlay by remember { mutableStateOf(false) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -259,6 +262,21 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 )
             }
 
+        val nautaTimer by settings.nautaFloatingTimer.flow.collectAsStateWithLifecycle()
+        val nautaRemaining by settings.nautaFloatingRemaining.flow.collectAsStateWithLifecycle()
+        val nautaLogout by settings.nautaFloatingLogout.flow.collectAsStateWithLifecycle()
+        val nautaSpeed by settings.nautaFloatingSpeed.flow.collectAsStateWithLifecycle()
+        // Al activar una opción del botón flotante se pide el permiso de superposición si falta.
+        val nautaToggle = { setting: BoolSetting, on: Boolean ->
+            setting.value = on
+            if (on && !Settings.canDrawOverlays(context)) {
+                Toast.makeText(context, "Activa «Mostrar sobre otras apps» para QvaUtils.", Toast.LENGTH_LONG).show()
+                openSafely(
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+                )
+            }
+        }
+
             GroupTitle("Medidor de velocidad")
             AppCard {
                 SwitchRow(
@@ -266,7 +284,7 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     iconBg = accents.greenBg,
                     iconTint = accents.greenFg,
                     title = "Medidor flotante de datos móviles",
-                    subtitle = "Botón flotante con la velocidad mientras uses datos móviles. Arrástralo abajo al centro para quitarlo. Se oculta si la velocidad es menor de 600 B/s",
+                    subtitle = "Botón flotante con la velocidad mientras uses datos móviles. Arrástralo abajo al centro para quitarlo",
                     checked = speedMeter,
                     onCheckedChange = { enabled ->
                         if (!enabled) {
@@ -293,24 +311,20 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         }
                     }
                 )
+                Divider16()
+                SwitchRow(
+                    icon = Icons.Default.Speed,
+                    iconBg = accents.greenBg,
+                    iconTint = accents.greenFg,
+                    title = "Medidor flotante de Wi-Fi (Nauta)",
+                    subtitle = "Velocidad de descarga y subida con la sesión Nauta activa, en KB/s o MB/s",
+                    checked = nautaSpeed,
+                    onCheckedChange = { nautaToggle(settings.nautaFloatingSpeed, it) }
+                )
             }
 
             GroupTitle("Nauta")
             AppCard {
-                val nautaTimer by settings.nautaFloatingTimer.flow.collectAsStateWithLifecycle()
-                val nautaRemaining by settings.nautaFloatingRemaining.flow.collectAsStateWithLifecycle()
-                val nautaLogout by settings.nautaFloatingLogout.flow.collectAsStateWithLifecycle()
-                val nautaSpeed by settings.nautaFloatingSpeed.flow.collectAsStateWithLifecycle()
-                // Al activar una opción del botón flotante se pide el permiso de superposición si falta.
-                val nautaToggle = { setting: BoolSetting, on: Boolean ->
-                    setting.value = on
-                    if (on && !Settings.canDrawOverlays(context)) {
-                        Toast.makeText(context, "Activa «Mostrar sobre otras apps» para QvaUtils.", Toast.LENGTH_LONG).show()
-                        openSafely(
-                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
-                        )
-                    }
-                }
                 SwitchRow(
                     icon = Icons.Default.Timer,
                     iconBg = accents.blueBg,
@@ -339,42 +353,6 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Añade un botón para cerrar sesión al botón flotante (apagado por defecto)",
                     checked = nautaLogout,
                     onCheckedChange = { nautaToggle(settings.nautaFloatingLogout, it) }
-                )
-                Divider16()
-                SwitchRow(
-                    icon = Icons.Default.Speed,
-                    iconBg = accents.greenBg,
-                    iconTint = accents.greenFg,
-                    title = "Medidor de velocidad Wi-Fi",
-                    subtitle = "Velocidad de descarga y subida en KB/s o MB/s (apagado por defecto)",
-                    checked = nautaSpeed,
-                    onCheckedChange = { nautaToggle(settings.nautaFloatingSpeed, it) }
-                )
-                Divider16()
-                NavigationRow(
-                    icon = Icons.Default.Wifi,
-                    iconBg = accents.blueBg,
-                    iconTint = accents.blueFg,
-                    title = "Widget de cuenta (3x1 / 4x1)",
-                    subtitle = "Una tarjeta de cuenta: un toque inicia sesión",
-                    onClick = {
-                        if (!WidgetPinner.pin(context, NautaAccountWidgetProvider::class.java)) {
-                            Toast.makeText(context, "Tu launcher no lo permite desde la app. Mantén pulsada la pantalla de inicio → Widgets → QvaUtils (Nauta · Cuenta).", Toast.LENGTH_LONG).show()
-                        }
-                    }
-                )
-                Divider16()
-                NavigationRow(
-                    icon = Icons.Default.HourglassBottom,
-                    iconBg = accents.purpleBg,
-                    iconTint = accents.purpleFg,
-                    title = "Widget de tiempo restante",
-                    subtitle = "Cuenta atrás con botón para actualizar",
-                    onClick = {
-                        if (!WidgetPinner.pin(context, NautaRemainingWidgetProvider::class.java)) {
-                            Toast.makeText(context, "Tu launcher no lo permite desde la app. Mantén pulsada la pantalla de inicio → Widgets → QvaUtils (Nauta · Tiempo restante).", Toast.LENGTH_LONG).show()
-                        }
-                    }
                 )
                 Text(
                     "Para ocultar el botón flotante arrástralo hasta la parte inferior central; reaparece en la próxima sesión.",
@@ -472,6 +450,16 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     checked = confirmTransfers,
                     onCheckedChange = { settings.confirmTransfers.value = it }
                 )
+                Divider16()
+                SwitchRow(
+                    icon = Icons.Default.Security,
+                    iconBg = accents.amberBg,
+                    iconTint = accents.amberFg,
+                    title = "Autenticación para editar cuentas Nauta",
+                    subtitle = "Pide huella, rostro o contraseña del dispositivo antes de editar una cuenta",
+                    checked = requireAuthNauta,
+                    onCheckedChange = { settings.requireAuthForNautaEdit.value = it }
+                )
             }
 
             GroupTitle("Accesos rápidos")
@@ -534,7 +522,7 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     icon = Icons.Default.Dialpad,
                     iconBg = accents.greenBg,
                     iconTint = accents.greenFg,
-                    title = "Widget de operación (1x1)",
+                    title = "Widget de operación",
                     subtitle = "Elige aquí la operación y añádelo a la pantalla",
                     onClick = { showOperationPicker = true }
                 )
@@ -543,7 +531,7 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     icon = Icons.Default.SwapVert,
                     iconBg = accents.blueBg,
                     iconTint = accents.blueFg,
-                    title = "Widget de datos móviles (1x1)",
+                    title = "Widget de datos móviles",
                     subtitle = "Acceso directo al panel de datos",
                     onClick = { pinWidget(DataWidgetProvider::class.java, "Datos") }
                 )
@@ -552,7 +540,7 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     icon = Icons.Default.Flight,
                     iconBg = accents.amberBg,
                     iconTint = accents.amberFg,
-                    title = "Widget de modo avión (1x1)",
+                    title = "Widget de modo avión",
                     subtitle = "Acceso directo al ajuste de modo avión",
                     onClick = { pinWidget(AirplaneWidgetProvider::class.java, "Avión") }
                 )
@@ -561,9 +549,27 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     icon = Icons.Default.Widgets,
                     iconBg = accents.purpleBg,
                     iconTint = accents.purpleFg,
-                    title = "Widget de saldo (4x1)",
+                    title = "Widget de saldo",
                     subtitle = "Saldo, datos y voz de un vistazo",
                     onClick = { pinWidget(QvaUtilsWidgetProvider::class.java, "Saldo") }
+                )
+                Divider16()
+                NavigationRow(
+                    icon = Icons.Default.Wifi,
+                    iconBg = accents.blueBg,
+                    iconTint = accents.blueFg,
+                    title = "Widget de cuenta Nauta",
+                    subtitle = "Una tarjeta de cuenta: un toque inicia sesión",
+                    onClick = { pinWidget(NautaAccountWidgetProvider::class.java, "Nauta · Cuenta") }
+                )
+                Divider16()
+                NavigationRow(
+                    icon = Icons.Default.HourglassBottom,
+                    iconBg = accents.purpleBg,
+                    iconTint = accents.purpleFg,
+                    title = "Widget de tiempo restante Nauta",
+                    subtitle = "Cuenta atrás con botón para actualizar",
+                    onClick = { pinWidget(NautaRemainingWidgetProvider::class.java, "Nauta · Tiempo restante") }
                 )
             }
 
@@ -588,6 +594,28 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Buscar actualización en la web")
+                    }
+                }
+            }
+
+            GroupTitle("Tema")
+            AppCard {
+                listOf(
+                    AppSettings.THEME_SYSTEM to "Predeterminado del dispositivo",
+                    AppSettings.THEME_LIGHT to "Claro",
+                    AppSettings.THEME_DARK to "Oscuro"
+                ).forEachIndexed { i, (mode, label) ->
+                    if (i > 0) Divider16()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { settings.themeMode.value = mode }
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = themeMode == mode, onClick = { settings.themeMode.value = mode })
+                        Spacer(Modifier.width(8.dp))
+                        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
