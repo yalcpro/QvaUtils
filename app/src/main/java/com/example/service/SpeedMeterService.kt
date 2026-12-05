@@ -35,9 +35,8 @@ import com.example.qvaApp
 import kotlin.math.abs
 
 /**
- * Medidor flotante de velocidad de datos móviles.
- * - Se muestra mientras hay conexión por datos móviles; 5 s después de perderla se quita.
- * - Si el promedio está por debajo de 600 B/s se oculta y reaparece al estabilizarse la red.
+ * Medidor flotante de velocidad de la red: datos móviles y/o cualquier Wi-Fi (ajustes independientes).
+ * - Se muestra mientras hay conexión; 5 s después de perderla se quita.
  * - Se quita arrastrándolo hasta la zona inferior central.
  */
 class SpeedMeterService : Service() {
@@ -51,17 +50,16 @@ class SpeedMeterService : Service() {
     private var trash: FrameLayout? = null
     private var trashParams: WindowManager.LayoutParams? = null
 
-    private var cellularNetworks = 0
-    private var dataOn = false
+    private var mobileNetworks = 0
+    private var wifiNetworks = 0
     private var dismissedByUser = false     // quitado arrastrándolo; vuelve con la próxima conexión
     private var visible = false
     private var lastTotal = -1L
-    private var callbackRegistered = false
+    private var lastSource = Source.NONE
+    private var inactiveSince = 0L
+    private var callbacksRegistered = false
 
-    private val removeAfterDrop = Runnable {
-        dataOn = false
-        removeBubble()
-    }
+    private enum class Source { NONE, MOBILE, WIFI }
 
     private val tick = object : Runnable {
         override fun run() {
@@ -70,30 +68,13 @@ class SpeedMeterService : Service() {
         }
     }
 
-    private val callback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) {
-            handler.post {
-                cellularNetworks++
-                handler.removeCallbacks(removeAfterDrop)
-                if (!dataOn) {
-                    dataOn = true
-                    dismissedByUser = false
-                    lastTotal = -1L
-                }
-            }
-        }
-
-        override fun onLost(network: Network) {
-            handler.post {
-                cellularNetworks = (cellularNetworks - 1).coerceAtLeast(0)
-                if (cellularNetworks == 0) {
-                    // 5 s después de apagar los datos móviles se elimina el botón.
-                    handler.removeCallbacks(removeAfterDrop)
-                    handler.postDelayed(removeAfterDrop, REMOVE_DELAY_MS)
-                }
-            }
-        }
+    private fun counterCallback(onChange: (Int) -> Unit) = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) { handler.post { onChange(+1) } }
+        override fun onLost(network: Network) { handler.post { onChange(-1) } }
     }
+
+    private val mobileCallback = counterCallback { mobileNetworks = (mobileNetworks + it).coerceAtLeast(0) }
+    private val wifiCallback = counterCallback { wifiNetworks = (wifiNetworks + it).coerceAtLeast(0) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -106,10 +87,11 @@ class SpeedMeterService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             qvaApp.settings.speedMeter.value = false
+            qvaApp.settings.wifiSpeedMeter.value = false
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!qvaApp.settings.speedMeter.value || !canOverlay(this)) {
+        if (!enabled(this) || !canOverlay(this)) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -119,14 +101,15 @@ class SpeedMeterService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!callbackRegistered) {
+        if (!callbacksRegistered) {
             try {
-                val request = NetworkRequest.Builder()
-                    .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+                fun request(transport: Int) = NetworkRequest.Builder()
+                    .addTransportType(transport)
                     .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                     .build()
-                cm.registerNetworkCallback(request, callback)
-                callbackRegistered = true
+                cm.registerNetworkCallback(request(NetworkCapabilities.TRANSPORT_CELLULAR), mobileCallback)
+                cm.registerNetworkCallback(request(NetworkCapabilities.TRANSPORT_WIFI), wifiCallback)
+                callbacksRegistered = true
             } catch (_: Exception) {
                 stopSelf()
                 return START_NOT_STICKY
@@ -139,9 +122,10 @@ class SpeedMeterService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        if (callbackRegistered) {
-            try { cm.unregisterNetworkCallback(callback) } catch (_: Exception) {}
-            callbackRegistered = false
+        if (callbacksRegistered) {
+            try { cm.unregisterNetworkCallback(mobileCallback) } catch (_: Exception) {}
+            try { cm.unregisterNetworkCallback(wifiCallback) } catch (_: Exception) {}
+            callbacksRegistered = false
         }
         removeBubble()
         super.onDestroy()
@@ -150,13 +134,44 @@ class SpeedMeterService : Service() {
     // ---------- muestreo ----------
 
     private fun sample() {
-        if (!dataOn || dismissedByUser) return
-        val rx = TrafficStats.getMobileRxBytes()
-        val tx = TrafficStats.getMobileTxBytes()
-        if (rx == TrafficStats.UNSUPPORTED.toLong() || tx == TrafficStats.UNSUPPORTED.toLong()) return
-        val total = rx + tx
+        val settings = qvaApp.settings
+        val mobileOn = settings.speedMeter.value
+        val wifiOn = settings.wifiSpeedMeter.value
+        if (!mobileOn && !wifiOn) {
+            stopSelf()
+            return
+        }
+        // Con Wi-Fi conectado Android usa Wi-Fi; si no, datos móviles.
+        val source = when {
+            wifiOn && wifiNetworks > 0 -> Source.WIFI
+            mobileOn && mobileNetworks > 0 -> Source.MOBILE
+            else -> Source.NONE
+        }
+        val now = System.currentTimeMillis()
+        if (source == Source.NONE) {
+            // 5 s después de perder la conexión se elimina el botón.
+            if (inactiveSince == 0L) inactiveSince = now
+            if (now - inactiveSince >= REMOVE_DELAY_MS) {
+                removeBubble()
+                dismissedByUser = false
+                lastTotal = -1L
+            }
+            return
+        }
+        inactiveSince = 0L
+        if (source != lastSource) {
+            lastSource = source
+            lastTotal = -1L
+        }
+        if (dismissedByUser) return
+
+        val unsupported = TrafficStats.UNSUPPORTED.toLong()
+        val mobile = TrafficStats.getMobileRxBytes() + TrafficStats.getMobileTxBytes()
+        val all = TrafficStats.getTotalRxBytes() + TrafficStats.getTotalTxBytes()
+        if (TrafficStats.getMobileRxBytes() == unsupported || TrafficStats.getTotalRxBytes() == unsupported) return
+        val total = if (source == Source.MOBILE) mobile else (all - mobile).coerceAtLeast(0)
         if (lastTotal >= 0) {
-            // Siempre visible mientras haya datos móviles: sin rango mínimo de velocidad.
+            // Siempre visible mientras haya conexión: sin rango mínimo de velocidad.
             val delta = (total - lastTotal).coerceAtLeast(0)
             showBubble()
             bubble?.text = SpeedMath.format(delta)
@@ -329,7 +344,7 @@ class SpeedMeterService : Service() {
         val n: Notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
             .setContentTitle("Medidor de velocidad activo")
-            .setContentText("Se muestra mientras uses datos móviles")
+            .setContentText("Velocidad de tu conexión")
             .setContentIntent(open)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)
@@ -348,14 +363,18 @@ class SpeedMeterService : Service() {
         private const val REMOVE_DELAY_MS = 5000L
         const val ACTION_STOP = "com.example.action.STOP_SPEED_METER"
 
+        fun enabled(context: Context): Boolean {
+            val s = context.applicationContext.qvaApp.settings
+            return s.speedMeter.value || s.wifiSpeedMeter.value
+        }
+
         fun canOverlay(context: Context): Boolean = Settings.canDrawOverlays(context)
 
         /** Arranca o detiene el servicio según el ajuste. Seguro de llamar desde cualquier parte. */
         fun sync(context: Context) {
             val app = context.applicationContext
             try {
-                val enabled = app.qvaApp.settings.speedMeter.value
-                if (enabled && canOverlay(app)) {
+                if (enabled(app) && canOverlay(app)) {
                     ContextCompat.startForegroundService(app, Intent(app, SpeedMeterService::class.java))
                 } else {
                     app.stopService(Intent(app, SpeedMeterService::class.java))

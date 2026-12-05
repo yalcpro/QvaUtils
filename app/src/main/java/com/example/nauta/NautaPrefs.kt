@@ -23,7 +23,7 @@ object NautaPrefs {
     fun floatingLogout(c: Context) = c.qvaApp.settings.nautaFloatingLogout.value
 
     /** Medidor de velocidad (KB/s o MB/s). Apagado por defecto. */
-    fun floatingSpeed(c: Context) = c.qvaApp.settings.nautaFloatingSpeed.value
+    fun floatingSpeed(c: Context) = false // el medidor de Wi-Fi ahora es general (SpeedMeterService)
 
     fun overlayX(c: Context) = sp(c).getInt("overlay_x", 24)
     fun overlayY(c: Context) = sp(c).getInt("overlay_y", 240)

@@ -17,7 +17,9 @@ object WidgetRefresher {
         DataWidgetProvider::class.java,
         AirplaneWidgetProvider::class.java,
         com.example.nauta.NautaAccountWidgetProvider::class.java,
-        com.example.nauta.NautaRemainingWidgetProvider::class.java
+        com.example.nauta.NautaRemainingWidgetProvider::class.java,
+        CallWidgetProvider::class.java,
+        EmergencyWidgetProvider::class.java
     )
 
     fun refreshAll(context: Context) {

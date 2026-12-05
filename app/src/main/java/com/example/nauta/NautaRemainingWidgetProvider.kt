@@ -32,6 +32,7 @@ class NautaRemainingWidgetProvider : AppWidgetProvider() {
 
         fun update(context: Context, mgr: AppWidgetManager, widgetId: Int) {
             val rv = RemoteViews(context.packageName, R.layout.nauta_widget_remaining)
+            com.example.widget.WidgetTheme.nautaRemaining(context, rv)
             val session = NautaPrefs.loadSession(context)
 
             val openApp = PendingIntent.getActivity(

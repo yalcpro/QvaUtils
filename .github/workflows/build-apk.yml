@@ -27,16 +27,21 @@ jobs:
       - name: Tests unitarios
         run: gradle testDebugUnitTest --no-daemon
 
-      - name: Compilar APK (debug, instalable directamente)
-        run: gradle assembleDebug --no-daemon
+      # Release optimizado (R8): es el que debes usar; abre pantallas bastante más rápido.
+      - name: Compilar APK release (optimizado) y debug (respaldo)
+        run: gradle assembleRelease assembleDebug --no-daemon
 
       - name: Renombrar APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk QvaUtils.apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk QvaUtils.apk || cp app/build/outputs/apk/release/app-release-unsigned.apk QvaUtils.apk
+          cp app/build/outputs/apk/debug/app-debug.apk QvaUtils-debug.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: QvaUtils-apk
-          path: QvaUtils.apk
+          path: |
+            QvaUtils.apk
+            QvaUtils-debug.apk
 
       # Deja el APK siempre disponible para descargar en la sección Releases.
       - name: Publicar release "latest"
@@ -45,5 +50,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest QvaUtils.apk --title "QvaUtils (última compilación)" \
-            --notes "APK debug generado automáticamente del commit ${GITHUB_SHA::7}."
+          gh release create latest QvaUtils.apk QvaUtils-debug.apk --title "QvaUtils (última compilación)" \
+            --notes "QvaUtils.apk = release optimizado (recomendado). QvaUtils-debug.apk = respaldo sin optimizar. Commit ${GITHUB_SHA::7}."

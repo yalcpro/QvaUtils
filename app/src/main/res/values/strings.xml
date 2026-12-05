@@ -2,7 +2,7 @@
     <string name="app_name">QvaUtils</string>
 
     <!-- Widget -->
-    <string name="widget_description">Consulta rápida de saldo, datos y voz de tu línea móvil Cubacel.</string>
+    <string name="widget_description">Consulta rápida de saldo, datos y voz de tu línea.</string>
     <string name="widget_label_saldo">Saldo</string>
     <string name="widget_label_datos">Datos</string>
     <string name="widget_label_voz">Minutos</string>
@@ -15,9 +15,9 @@
     <string name="widget_placeholder_voz">-- min</string>
 
     <!-- Widgets 1x1 -->
-    <string name="widget_operation_description">Un botón de 1x1 que ejecuta la operación USSD que elijas.</string>
-    <string name="widget_data_description">Acceso directo de 1x1 a los datos móviles.</string>
-    <string name="widget_airplane_description">Acceso directo de 1x1 al modo avión.</string>
+    <string name="widget_operation_description">Acceso directo a operaciones USSD.</string>
+    <string name="widget_data_description">Acceso directo a datos móviles.</string>
+    <string name="widget_airplane_description">Acceso directo a Modo avión.</string>
     <string name="widget_tile_data">Datos</string>
     <string name="widget_tile_airplane">Avión</string>
     <string name="widget_tile_choose">Elegir</string>
@@ -69,12 +69,12 @@
     <string name="nauta_msg_remaining_updated">Tiempo restante actualizado: %1$s</string>
     <string name="nauta_msg_wifi_lost">Sin Wi-Fi durante 15 s: sesión detenida</string>
     <string name="nauta_msg_overlay_hidden">Botón flotante oculto hasta la próxima sesión</string>
-    <string name="nauta_widget_description">Una tarjeta de cuenta Wi-Fi: un toque inicia sesión</string>
+    <string name="nauta_widget_description">Inicia sesión en tu cuenta Nauta.</string>
     <string name="nauta_widget_tap">Toca para conectar</string>
     <string name="nauta_widget_active">Conectado</string>
     <string name="nauta_widget_missing">Cuenta no disponible</string>
     <string name="nauta_widget_remaining_title">Tiempo restante</string>
-    <string name="nauta_widget_remaining_description">Tiempo restante de la sesión, con botón para actualizarlo</string>
+    <string name="nauta_widget_remaining_description">Tiempo restante de tu sesión Nauta.</string>
     <string name="nauta_widget_no_session">Sin sesión activa</string>
     <string name="nauta_widget_refresh_desc">Actualizar tiempo restante</string>
     <string name="nauta_remaining_unknown">--:--:--</string>
@@ -90,4 +90,16 @@
     <string name="nauta_widget_label_account">Nauta · Cuenta</string>
     <string name="nauta_widget_label_remaining">Nauta · Tiempo restante</string>
     <string name="nauta_app_name">QvaNauta</string>
+    <!-- Menú de widgets del teléfono: el número fija el orden en los launchers que ordenan por nombre -->
+    <string name="widget_picker_balance">1 · Consulta rápida</string>
+    <string name="widget_picker_airplane">2 · Modo avión</string>
+    <string name="widget_picker_data">3 · Datos móviles</string>
+    <string name="widget_picker_operation">4 · Operaciones USSD</string>
+    <string name="widget_picker_nauta_account">5 · Cuenta Nauta</string>
+    <string name="widget_picker_nauta_remaining">6 · Tiempo restante Nauta</string>
+    <string name="widget_picker_call">7 · Llamadas</string>
+    <string name="widget_picker_emergency">7 · Llamadas de emergencia</string>
+    <string name="widget_call_description">Acceso directo a una llamada, con *99 o privada a un número específico.</string>
+    <string name="widget_emergency_description">Llamadas de emergencia: Ambulancia 104, Bomberos 105 y Policía 106.</string>
+    <string name="widget_tile_call">Llamar</string>
 </resources>

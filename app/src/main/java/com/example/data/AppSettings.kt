@@ -71,9 +71,10 @@ class AppSettings(context: Context) {
     val nautaFloatingTimer = BoolSetting(prefs, "pref_nauta_floating_timer", true)
     val nautaFloatingRemaining = BoolSetting(prefs, "pref_nauta_floating_remaining", true)
     val nautaFloatingLogout = BoolSetting(prefs, "pref_nauta_floating_logout", false)
-    val nautaFloatingSpeed = BoolSetting(prefs, "pref_nauta_floating_speed", false)
+    val wifiSpeedMeter = BoolSetting(prefs, "pref_wifi_speed_meter", false)
     val speedMeter = BoolSetting(prefs, "pref_speed_meter", false)
     val requireAuthForNautaEdit = BoolSetting(prefs, "pref_require_auth_nauta_edit", false)
+    val fontStyle = IntSetting(prefs, "pref_font_style", 0)
     val themeMode = IntSetting(prefs, "pref_theme_mode", THEME_SYSTEM)
     val requireAuthForTransfer = BoolSetting(prefs, "pref_require_auth_transfer", false)
 

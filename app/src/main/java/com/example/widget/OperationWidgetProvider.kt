@@ -121,6 +121,7 @@ class OperationWidgetProvider : AppWidgetProvider() {
                 )
             }
             views.setOnClickPendingIntent(R.id.widget_root, click)
+            WidgetTheme.tile(context, views)
             manager.updateAppWidget(widgetId, views)
         }
     }

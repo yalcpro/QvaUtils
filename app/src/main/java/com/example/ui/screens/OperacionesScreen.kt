@@ -126,9 +126,9 @@ fun OperacionesScreen(
     var targetPhone by rememberSaveable { mutableStateOf("") }
     var transferPin by remember { mutableStateOf("") } // el PIN no se guarda al rotar la pantalla
 
-    var hasSavedPin by remember { mutableStateOf(PinVault.hasPin(context)) }
-    var savePin by remember { mutableStateOf(false) }      // guardar una clave nueva (aún no hay ninguna)
-    var replacePin by remember { mutableStateOf(false) }   // sustituir la guardada por la que se escribe
+    var hasSavedPin by remember(activeSim.slotIndex) { mutableStateOf(PinVault.hasPin(context, activeSim.slotIndex)) }
+    var savePin by remember(activeSim.slotIndex) { mutableStateOf(false) }      // guardar una clave nueva (aún no hay ninguna)
+    var replacePin by remember(activeSim.slotIndex) { mutableStateOf(false) }   // sustituir la guardada por la que se escribe
 
     val phoneOk = targetPhone.length == 8
     val pinOk = transferPin.length == 4
@@ -197,14 +197,14 @@ fun OperacionesScreen(
 
     fun startTransfer() {
         val proceed = {
-            val pin = if (usingSavedPin) PinVault.load(context) else transferPin
+            val pin = if (usingSavedPin) PinVault.load(context, activeSim.slotIndex) else transferPin
             if (pin == null || pin.length != 4) {
                 hasSavedPin = false
                 Toast.makeText(context, "No se pudo leer la clave guardada. Escríbela de nuevo.", Toast.LENGTH_LONG).show()
             } else {
                 // Escribir otra clave NO borra la guardada: se usa una sola vez, salvo que se pida reemplazarla.
                 val wantsSave = if (hasSavedPin) replacePin else savePin
-                if (requireAuth && !usingSavedPin && wantsSave && PinVault.save(context, pin)) {
+                if (requireAuth && !usingSavedPin && wantsSave && PinVault.save(context, pin, activeSim.slotIndex)) {
                     hasSavedPin = true
                     savePin = false
                     replacePin = false
@@ -378,9 +378,9 @@ fun OperacionesScreen(
                         if (hasSavedPin) {
                             SavePinRow(
                                 checked = true,
-                                label = "Clave guardada en este dispositivo (desmarca para olvidarla)"
+                                label = (if (app.simManager.availableSims.value.size > 1) "Clave guardada para ${activeSim.label}" else "Clave guardada en este dispositivo") + " (desmarca para olvidarla)"
                             ) {
-                                PinVault.clear(context)
+                                PinVault.clear(context, activeSim.slotIndex)
                                 hasSavedPin = false
                                 replacePin = false
                             }

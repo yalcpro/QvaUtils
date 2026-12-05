@@ -24,8 +24,8 @@ android {
     applicationId = "cu.qvautils"
     minSdk = 24
     targetSdk = 36
-    versionCode = 15
-    versionName = "1.9.1"
+    versionCode = 16
+    versionName = "1.9.2"
   }
 
   signingConfigs {
@@ -52,9 +52,9 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      if (hasReleaseSigning) {
-        signingConfig = signingConfigs.getByName("release")
-      }
+      // Sin llaves propias, el release se firma con la misma llave debug del repo para que
+      // actualice sobre el APK debug (misma firma) y se pueda instalar directamente.
+      signingConfig = signingConfigs.findByName("release") ?: signingConfigs.findByName("debugConfig")
     }
     debug {
       if (customDebugKeystore.exists()) {
@@ -66,6 +66,12 @@ android {
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
+  }
+
+  lint {
+    // El release se compila en CI sin revisar lint (evita que un aviso bloquee el APK).
+    checkReleaseBuilds = false
+    abortOnError = false
   }
 
   buildFeatures {

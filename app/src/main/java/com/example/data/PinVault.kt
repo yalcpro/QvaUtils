@@ -22,23 +22,26 @@ object PinVault {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun hasPin(context: Context): Boolean = prefs(context).contains(KEY_PIN)
+    /** Cada línea (SIM) tiene su propia clave. La SIM 1 usa la clave de versiones anteriores. */
+    private fun keyFor(slot: Int) = if (slot <= 0) KEY_PIN else "${KEY_PIN}_$slot"
 
-    fun save(context: Context, pin: String): Boolean = try {
+    fun hasPin(context: Context, slot: Int = 0): Boolean = prefs(context).contains(keyFor(slot))
+
+    fun save(context: Context, pin: String, slot: Int = 0): Boolean = try {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
         val encrypted = cipher.doFinal(pin.toByteArray(Charsets.UTF_8))
         val packed = Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
             Base64.encodeToString(encrypted, Base64.NO_WRAP)
-        prefs(context).edit().putString(KEY_PIN, packed).apply()
+        prefs(context).edit().putString(keyFor(slot), packed).apply()
         true
     } catch (_: Exception) {
         false
     }
 
     /** null si no hay clave guardada o ya no se puede descifrar (en ese caso se borra). */
-    fun load(context: Context): String? {
-        val packed = prefs(context).getString(KEY_PIN, null) ?: return null
+    fun load(context: Context, slot: Int = 0): String? {
+        val packed = prefs(context).getString(keyFor(slot), null) ?: return null
         return try {
             val (iv, data) = packed.split(":").let {
                 Base64.decode(it[0], Base64.NO_WRAP) to Base64.decode(it[1], Base64.NO_WRAP)
@@ -47,14 +50,26 @@ object PinVault {
             cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, iv))
             String(cipher.doFinal(data), Charsets.UTF_8)
         } catch (_: Exception) {
-            clear(context)
+            clear(context, slot)
             null
         }
     }
 
-    /** Borra la clave guardada y la llave de cifrado. */
+    /** Borra la clave de una línea; si no queda ninguna, también la llave de cifrado. */
+    fun clear(context: Context, slot: Int) {
+        prefs(context).edit().remove(keyFor(slot)).apply()
+        if (prefs(context).all.keys.none { it.startsWith(KEY_PIN) }) deleteKey()
+    }
+
+    /** Borra todas las claves guardadas y la llave de cifrado (al apagar la seguridad). */
     fun clear(context: Context) {
-        prefs(context).edit().remove(KEY_PIN).apply()
+        val e = prefs(context).edit()
+        prefs(context).all.keys.filter { it.startsWith(KEY_PIN) }.forEach { e.remove(it) }
+        e.apply()
+        deleteKey()
+    }
+
+    private fun deleteKey() {
         try {
             KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS)
         } catch (_: Exception) {

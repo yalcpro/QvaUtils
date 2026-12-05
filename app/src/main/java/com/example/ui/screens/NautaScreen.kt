@@ -77,7 +77,10 @@ import com.example.nauta.NautaAccountWidgetProvider
 import com.example.ui.components.AppCard
 import com.example.ui.components.IconBadge
 import com.example.ui.theme.LocalAccents
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 const val SECTION_NAUTA = "nauta"
 
@@ -90,7 +93,10 @@ fun NautaScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val accents = LocalAccents.current
     val store = remember { NautaAccountStore(context) }
 
-    var accounts by remember { mutableStateOf(store.all()) }
+    // El Keystore puede tardar en teléfonos lentos: las cuentas se leen fuera del hilo principal.
+    var accounts by remember { mutableStateOf<List<Account>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var session by remember { mutableStateOf<Session?>(NautaPrefs.loadSession(context)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var editing by remember { mutableStateOf<Account?>(null) }
@@ -102,11 +108,16 @@ fun NautaScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     fun reload() {
-        accounts = store.all()
+        scope.launch {
+            accounts = withContext(Dispatchers.IO) { store.all() }
+            loaded = true
+        }
         session = NautaPrefs.loadSession(context)
         needsOverlay = NautaPrefs.needsOverlayPermission(context)
         NautaAccountWidgetProvider.refresh(context)
     }
+
+    LaunchedEffect(Unit) { reload() }
 
     // Reanima el servicio si hay sesión guardada pero el proceso murió.
     LaunchedEffect(Unit) {
@@ -192,7 +203,16 @@ fun NautaScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
 
         item(key = "status", contentType = "status") {
-            AppCard {
+            AppCard(
+                modifier = if (session == null) Modifier.combinedClickable(onClick = {
+                    // Sin sesión: un toque lleva a los ajustes de Wi-Fi para elegir una red NAUTA.
+                    try {
+                        context.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "No se pudo abrir los ajustes de Wi-Fi.", Toast.LENGTH_SHORT).show()
+                    }
+                }) else Modifier
+            ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconBadge(Icons.Default.Wifi, accents.blueBg, accents.blueFg)
@@ -220,7 +240,7 @@ fun NautaScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                 }
                             } else {
                                 Text(
-                                    "Toca una cuenta para conectarte",
+                                    "Toca aquí para abrir los ajustes de Wi-Fi, o una cuenta para conectarte",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -280,7 +300,7 @@ fun NautaScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             )
         }
 
-        if (accounts.isEmpty()) {
+        if (loaded && accounts.isEmpty()) {
             item(key = "empty", contentType = "hint") {
                 Text(
                     "Aún no hay cuentas. Añade una para conectarte a la red Wi-Fi NAUTA.",

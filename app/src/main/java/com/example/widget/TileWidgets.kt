@@ -28,6 +28,7 @@ abstract class ShortcutWidgetProvider(
             appWidgetIds.forEach { id ->
                 val views = RemoteViews(context.packageName, layout)
                 views.setOnClickPendingIntent(R.id.widget_root, click)
+                WidgetTheme.tile(context, views)
                 manager.updateAppWidget(id, views)
             }
         } catch (_: Exception) {

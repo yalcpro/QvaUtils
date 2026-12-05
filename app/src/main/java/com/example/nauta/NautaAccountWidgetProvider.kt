@@ -36,6 +36,7 @@ class NautaAccountWidgetProvider : AppWidgetProvider() {
 
         fun update(context: Context, mgr: AppWidgetManager, widgetId: Int) {
             val rv = RemoteViews(context.packageName, R.layout.nauta_widget_account)
+            com.example.widget.WidgetTheme.nautaAccount(context, rv)
 
             val account = NautaPrefs.widgetAccount(context, widgetId)?.let {
                 try {
@@ -54,8 +55,7 @@ class NautaAccountWidgetProvider : AppWidgetProvider() {
             if (account == null) {
                 rv.setTextViewText(R.id.widget_alias, context.getString(R.string.nauta_app_name))
                 rv.setTextViewText(R.id.widget_status, context.getString(R.string.nauta_widget_missing))
-                rv.setTextColor(R.id.widget_status, COLOR_IDLE)
-                rv.setOnClickPendingIntent(R.id.nauta_widget_root, openApp)
+                                rv.setOnClickPendingIntent(R.id.nauta_widget_root, openApp)
             } else if (session != null && session.accountId == account.id) {
                 // Esta cuenta ya está conectada: el toque abre la app.
                 rv.setTextViewText(R.id.widget_alias, account.alias)
@@ -65,8 +65,7 @@ class NautaAccountWidgetProvider : AppWidgetProvider() {
             } else {
                 rv.setTextViewText(R.id.widget_alias, account.alias)
                 rv.setTextViewText(R.id.widget_status, context.getString(R.string.nauta_widget_tap))
-                rv.setTextColor(R.id.widget_status, COLOR_IDLE)
-                // Código de petición = id del widget: los extras no distinguen PendingIntents.
+                                // Código de petición = id del widget: los extras no distinguen PendingIntents.
                 val login = PendingIntent.getBroadcast(
                     context, widgetId,
                     Intent(context, NautaActionReceiver::class.java)

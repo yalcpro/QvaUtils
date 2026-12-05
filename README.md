@@ -48,3 +48,12 @@ QvaNauta quedó integrada: Herramientas → Nauta (cuentas Wi-Fi, conectar, cerr
 - Widgets 1x1: cuadro visible de 56 dp, como un icono del launcher.
 - Nauta: botón de volver, ver/ocultar contraseña, sin autocorrección, espacios recortados, autenticación opcional para editar cuentas (Seguridad).
 - Tema: Predeterminado del dispositivo / Claro / Oscuro (al final de Ajustes).
+
+## v1.9.2
+- Tema con tarjetas (Dispositivo / Claro / Oscuro); los widgets siguen el tema (en «Dispositivo», el del sistema).
+- Tipo de letra en Accesibilidad: Predeterminada, Poppins, Nunito, Outfit y Lora (incluidas en el APK, sin internet).
+- Clave de transferencia independiente por SIM (la SIM 1 conserva la clave anterior).
+- Medidor flotante de Wi-Fi para cualquier red (independiente del de datos móviles y de Nauta).
+- Al abrir la app con una sesión Nauta activa, abre directamente en Herramientas → Nauta; tocar «Desconectado» abre los ajustes de Wi-Fi.
+- Widgets nuevos: llamada directa / *99 / privada (1x1) y llamadas de emergencia (3x1). Menú de widgets numerado 1–7.
+- CI: se publica el APK release optimizado (R8) como `QvaUtils.apk` y el debug como `QvaUtils-debug.apk`.

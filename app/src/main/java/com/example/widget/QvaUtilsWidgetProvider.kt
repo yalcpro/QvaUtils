@@ -120,6 +120,7 @@ class QvaUtilsWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.btn_widget_refresh, refresh)
 
+            WidgetTheme.balance(context, views)
             manager.updateAppWidget(id, views)
         }
     }

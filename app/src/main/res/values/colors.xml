@@ -2,4 +2,8 @@
 <resources>
     <!-- Fondo de la ventana mientras arranca la app (evita el parpadeo blanco en modo oscuro) -->
     <color name="window_background">#FFF8F9FA</color>
+    <!-- Widgets: siguen el tema del sistema (y se fuerzan por código si se elige Claro u Oscuro en Ajustes) -->
+    <color name="widget_text_primary">#FF0F172A</color>
+    <color name="widget_text_secondary">#FF475569</color>
+    <color name="widget_accent">#FF1A5FB4</color>
 </resources>

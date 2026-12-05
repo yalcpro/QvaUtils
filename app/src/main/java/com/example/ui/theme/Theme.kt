@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
@@ -101,6 +102,8 @@ fun QvaUtilsTheme(content: @Composable () -> Unit) {
         AppSettings.THEME_DARK -> true
         else -> isSystemInDarkTheme()
     }
+    val fontId by context.qvaApp.settings.fontStyle.flow.collectAsState()
+    val typography = remember(fontId) { typographyFor(AppFont.fromId(fontId)) }
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -116,7 +119,7 @@ fun QvaUtilsTheme(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalAccents provides if (darkTheme) DarkAccents else LightAccents) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
-            typography = Typography,
+            typography = typography,
             content = content
         )
     }

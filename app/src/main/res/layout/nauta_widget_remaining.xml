@@ -22,7 +22,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/nauta_widget_remaining_title"
-            android:textColor="#A9B8C2"
+            android:textColor="@color/widget_text_secondary"
             android:textSize="12sp" />
 
         <FrameLayout
@@ -33,7 +33,7 @@
                 android:id="@+id/rem_chrono"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#F2F6F8"
+                android:textColor="@color/widget_text_primary"
                 android:textSize="22sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
@@ -43,7 +43,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/nauta_remaining_unknown"
-                android:textColor="#F2F6F8"
+                android:textColor="@color/widget_text_primary"
                 android:textSize="22sp"
                 android:textStyle="bold" />
         </FrameLayout>
@@ -51,6 +51,7 @@
 
     <ImageView
         android:id="@+id/rem_refresh"
+        android:tint="@color/widget_text_primary"
         android:layout_width="36dp"
         android:layout_height="36dp"
         android:background="@drawable/widget_card_bg"

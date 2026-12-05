@@ -51,6 +51,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -115,6 +125,7 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val speedMeter by settings.speedMeter.flow.collectAsStateWithLifecycle()
     val requireAuthNauta by settings.requireAuthForNautaEdit.flow.collectAsStateWithLifecycle()
     val themeMode by settings.themeMode.flow.collectAsStateWithLifecycle()
+    val fontStyle by settings.fontStyle.flow.collectAsStateWithLifecycle()
     var waitingOverlay by remember { mutableStateOf(false) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -124,6 +135,9 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     // Al volver de la pantalla de permiso "Mostrar sobre otras apps", se activa si ya se concedió.
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && Settings.canDrawOverlays(context)) {
+                com.example.service.SpeedMeterService.sync(context)
+            }
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && waitingOverlay) {
                 waitingOverlay = false
                 if (Settings.canDrawOverlays(context)) {
@@ -265,7 +279,7 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         val nautaTimer by settings.nautaFloatingTimer.flow.collectAsStateWithLifecycle()
         val nautaRemaining by settings.nautaFloatingRemaining.flow.collectAsStateWithLifecycle()
         val nautaLogout by settings.nautaFloatingLogout.flow.collectAsStateWithLifecycle()
-        val nautaSpeed by settings.nautaFloatingSpeed.flow.collectAsStateWithLifecycle()
+        val wifiSpeed by settings.wifiSpeedMeter.flow.collectAsStateWithLifecycle()
         // Al activar una opción del botón flotante se pide el permiso de superposición si falta.
         val nautaToggle = { setting: BoolSetting, on: Boolean ->
             setting.value = on
@@ -316,10 +330,16 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     icon = Icons.Default.Speed,
                     iconBg = accents.greenBg,
                     iconTint = accents.greenFg,
-                    title = "Medidor flotante de Wi-Fi (Nauta)",
-                    subtitle = "Velocidad de descarga y subida con la sesión Nauta activa, en KB/s o MB/s",
-                    checked = nautaSpeed,
-                    onCheckedChange = { nautaToggle(settings.nautaFloatingSpeed, it) }
+                    title = "Medidor flotante de Wi-Fi",
+                    subtitle = "Velocidad de cualquier red Wi-Fi a la que te conectes, en KB/s o MB/s",
+                    checked = wifiSpeed,
+                    onCheckedChange = {
+                        if (it && android.os.Build.VERSION.SDK_INT >= 33) {
+                            notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        nautaToggle(settings.wifiSpeedMeter, it)
+                        com.example.service.SpeedMeterService.sync(context)
+                    }
                 )
             }
 
@@ -397,6 +417,30 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     range = AppSettings.UI_SCALE_MIN..AppSettings.UI_SCALE_MAX,
                     onCommit = { settings.uiScale.value = it }
                 )
+                Divider16()
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text("Tipo de letra", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.height(8.dp))
+                    com.example.ui.theme.AppFont.entries.forEach { f ->
+                        val selected = fontStyle == f.id
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { settings.fontStyle.value = f.id }
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = selected, onClick = { settings.fontStyle.value = f.id })
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "Aa  ${f.label}",
+                                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = f.family ?: androidx.compose.ui.text.font.FontFamily.Default),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
                 Divider16()
                 TextButton(
                     onClick = {
@@ -519,57 +563,75 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     }
                 }
                 NavigationRow(
-                    icon = Icons.Default.Dialpad,
-                    iconBg = accents.greenBg,
-                    iconTint = accents.greenFg,
-                    title = "Widget de operación",
-                    subtitle = "Elige aquí la operación y añádelo a la pantalla",
-                    onClick = { showOperationPicker = true }
-                )
-                Divider16()
-                NavigationRow(
-                    icon = Icons.Default.SwapVert,
-                    iconBg = accents.blueBg,
-                    iconTint = accents.blueFg,
-                    title = "Widget de datos móviles",
-                    subtitle = "Acceso directo al panel de datos",
-                    onClick = { pinWidget(DataWidgetProvider::class.java, "Datos") }
+                    icon = Icons.Default.Widgets,
+                    iconBg = accents.purpleBg,
+                    iconTint = accents.purpleFg,
+                    title = "1 · Consulta rápida",
+                    subtitle = "Saldo, datos y voz de tu línea",
+                    onClick = { pinWidget(QvaUtilsWidgetProvider::class.java, "1 · Consulta rápida") }
                 )
                 Divider16()
                 NavigationRow(
                     icon = Icons.Default.Flight,
                     iconBg = accents.amberBg,
                     iconTint = accents.amberFg,
-                    title = "Widget de modo avión",
-                    subtitle = "Acceso directo al ajuste de modo avión",
-                    onClick = { pinWidget(AirplaneWidgetProvider::class.java, "Avión") }
+                    title = "2 · Modo avión",
+                    subtitle = "Acceso directo a Modo avión",
+                    onClick = { pinWidget(AirplaneWidgetProvider::class.java, "2 · Modo avión") }
                 )
                 Divider16()
                 NavigationRow(
-                    icon = Icons.Default.Widgets,
-                    iconBg = accents.purpleBg,
-                    iconTint = accents.purpleFg,
-                    title = "Widget de saldo",
-                    subtitle = "Saldo, datos y voz de un vistazo",
-                    onClick = { pinWidget(QvaUtilsWidgetProvider::class.java, "Saldo") }
+                    icon = Icons.Default.SwapVert,
+                    iconBg = accents.blueBg,
+                    iconTint = accents.blueFg,
+                    title = "3 · Datos móviles",
+                    subtitle = "Acceso directo a datos móviles",
+                    onClick = { pinWidget(DataWidgetProvider::class.java, "3 · Datos móviles") }
+                )
+                Divider16()
+                NavigationRow(
+                    icon = Icons.Default.Dialpad,
+                    iconBg = accents.greenBg,
+                    iconTint = accents.greenFg,
+                    title = "4 · Operaciones USSD",
+                    subtitle = "Elige la operación y añádelo a la pantalla",
+                    onClick = { showOperationPicker = true }
                 )
                 Divider16()
                 NavigationRow(
                     icon = Icons.Default.Wifi,
                     iconBg = accents.blueBg,
                     iconTint = accents.blueFg,
-                    title = "Widget de cuenta Nauta",
-                    subtitle = "Una tarjeta de cuenta: un toque inicia sesión",
-                    onClick = { pinWidget(NautaAccountWidgetProvider::class.java, "Nauta · Cuenta") }
+                    title = "5 · Cuenta Nauta",
+                    subtitle = "Inicia sesión en tu cuenta Nauta",
+                    onClick = { pinWidget(NautaAccountWidgetProvider::class.java, "5 · Cuenta Nauta") }
                 )
                 Divider16()
                 NavigationRow(
                     icon = Icons.Default.HourglassBottom,
                     iconBg = accents.purpleBg,
                     iconTint = accents.purpleFg,
-                    title = "Widget de tiempo restante Nauta",
-                    subtitle = "Cuenta atrás con botón para actualizar",
-                    onClick = { pinWidget(NautaRemainingWidgetProvider::class.java, "Nauta · Tiempo restante") }
+                    title = "6 · Tiempo restante Nauta",
+                    subtitle = "Tiempo restante de tu sesión Nauta",
+                    onClick = { pinWidget(NautaRemainingWidgetProvider::class.java, "6 · Tiempo restante Nauta") }
+                )
+                Divider16()
+                NavigationRow(
+                    icon = Icons.Default.Call,
+                    iconBg = accents.greenBg,
+                    iconTint = accents.greenFg,
+                    title = "7 · Llamadas",
+                    subtitle = "Acceso directo a llamada, con *99 o privada a un número",
+                    onClick = { pinWidget(com.example.widget.CallWidgetProvider::class.java, "7 · Llamadas") }
+                )
+                Divider16()
+                NavigationRow(
+                    icon = Icons.Default.LocalHospital,
+                    iconBg = accents.amberBg,
+                    iconTint = accents.amberFg,
+                    title = "7 · Llamadas de emergencia",
+                    subtitle = "Ambulancia 104, Bomberos 105 y Policía 106",
+                    onClick = { pinWidget(com.example.widget.EmergencyWidgetProvider::class.java, "7 · Llamadas de emergencia") }
                 )
             }
 
@@ -599,26 +661,26 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             }
 
             GroupTitle("Tema")
-            AppCard {
-                listOf(
-                    AppSettings.THEME_SYSTEM to "Predeterminado del dispositivo",
-                    AppSettings.THEME_LIGHT to "Claro",
-                    AppSettings.THEME_DARK to "Oscuro"
-                ).forEachIndexed { i, (mode, label) ->
-                    if (i > 0) Divider16()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { settings.themeMode.value = mode }
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = themeMode == mode, onClick = { settings.themeMode.value = mode })
-                        Spacer(Modifier.width(8.dp))
-                        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                    }
-                }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ThemeOption(
+                    label = "Dispositivo", icon = Icons.Default.PhoneAndroid,
+                    selected = themeMode == AppSettings.THEME_SYSTEM, modifier = Modifier.weight(1f)
+                ) { settings.themeMode.value = AppSettings.THEME_SYSTEM; com.example.widget.WidgetRefresher.refreshAll(context) }
+                ThemeOption(
+                    label = "Claro", icon = Icons.Default.LightMode,
+                    selected = themeMode == AppSettings.THEME_LIGHT, modifier = Modifier.weight(1f)
+                ) { settings.themeMode.value = AppSettings.THEME_LIGHT; com.example.widget.WidgetRefresher.refreshAll(context) }
+                ThemeOption(
+                    label = "Oscuro", icon = Icons.Default.DarkMode,
+                    selected = themeMode == AppSettings.THEME_DARK, modifier = Modifier.weight(1f)
+                ) { settings.themeMode.value = AppSettings.THEME_DARK; com.example.widget.WidgetRefresher.refreshAll(context) }
             }
+            Text(
+                if (themeMode == AppSettings.THEME_SYSTEM) "Sigue el tema del teléfono" else " ",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -736,6 +798,43 @@ private fun ScaleSlider(title: String, value: Float, range: ClosedFloatingPointR
             onValueChangeFinished = { onCommit((draft / step).roundToInt() * step) },
             valueRange = range,
             steps = steps
+        )
+    }
+}
+
+/** Tarjeta seleccionable del selector de tema: icono grande, etiqueta y marca de selección animada. */
+@Composable
+private fun ThemeOption(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val bg by animateColorAsState(if (selected) scheme.primaryContainer else scheme.surface, label = "themeBg")
+    val border by animateColorAsState(if (selected) scheme.primary else scheme.outline, label = "themeBorder")
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(bg)
+            .border(if (selected) 2.dp else 1.dp, border, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            if (selected) Icons.Default.CheckCircle else icon,
+            contentDescription = null,
+            tint = if (selected) scheme.primary else scheme.onSurfaceVariant,
+            modifier = Modifier.size(30.dp)
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = scheme.onSurface
         )
     }
 }

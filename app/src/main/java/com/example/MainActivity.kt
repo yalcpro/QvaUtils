@@ -181,7 +181,9 @@ fun QvaUtilsApp() {
         context.findFragmentActivity()?.requestedOrientation = orientationFor(lockPortrait)
     }
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(TAB_CONSULTAS) }
+    // Si hay una sesión Nauta activa al abrir la app, se abre directamente en Herramientas → Nauta.
+    val nautaActive = remember { com.example.nauta.NautaPrefs.loadSession(context) != null }
+    var selectedTab by rememberSaveable { mutableIntStateOf(if (nautaActive) TAB_HERRAMIENTAS else TAB_CONSULTAS) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
     var showSimSwitcher by remember { mutableStateOf(false) }
@@ -192,7 +194,7 @@ fun QvaUtilsApp() {
     val operacionesListState = rememberLazyListState()
     val herramientasMenuState = rememberLazyListState()
     val herramientasCallsState = rememberLazyListState()
-    var herramientasSection by rememberSaveable { mutableStateOf<String?>(null) }
+    var herramientasSection by rememberSaveable { mutableStateOf<String?>(if (nautaActive) SECTION_NAUTA else null) }
 
     if (showSimSwitcher && availableSims.size > 1) {
         SimSwitcherDialog(
