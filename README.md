@@ -35,3 +35,9 @@ Ajustes → Medidor de velocidad (apagado por defecto). Muestra un botón flotan
 - Se quita 5 s después de apagar los datos móviles y reaparece al volver a conectarse.
 - Si el promedio (5 s) está por debajo de 600 B/s se oculta; reaparece tras ~4 s de red estable.
 - Arrástralo hasta la zona inferior central para quitarlo (vuelve en la próxima conexión de datos).
+
+## Nauta (v1.9)
+QvaNauta quedó integrada: Herramientas → Nauta (cuentas Wi-Fi, conectar, cerrar sesión, tiempo transcurrido y restante) y Ajustes → Nauta (botón flotante: transcurrido, restante, salir, medidor Wi-Fi; widgets de cuenta 3x1/4x1 y de tiempo restante).
+- Las cuentas se guardan cifradas con el Android Keystore (sin dependencias extra).
+- Los endpoints del portal (`secure.etecsa.net:8443`) están sin verificar en una red NAUTA real.
+- Tras 15 s sin Wi-Fi la sesión se detiene; si falla el cierre, el contador se detiene a los 3 s.

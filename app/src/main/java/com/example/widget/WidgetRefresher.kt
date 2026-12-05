@@ -15,7 +15,9 @@ object WidgetRefresher {
         QvaUtilsWidgetProvider::class.java,
         OperationWidgetProvider::class.java,
         DataWidgetProvider::class.java,
-        AirplaneWidgetProvider::class.java
+        AirplaneWidgetProvider::class.java,
+        com.example.nauta.NautaAccountWidgetProvider::class.java,
+        com.example.nauta.NautaRemainingWidgetProvider::class.java
     )
 
     fun refreshAll(context: Context) {

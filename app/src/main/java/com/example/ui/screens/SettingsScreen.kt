@@ -27,6 +27,10 @@ import androidx.compose.material.icons.filled.ScreenLockPortrait
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.HourglassBottom
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Dialpad
@@ -77,6 +81,8 @@ import com.example.util.Authenticator
 import com.example.util.ShortcutKind
 import com.example.util.SystemShortcuts
 import com.example.util.WidgetPinner
+import com.example.nauta.NautaAccountWidgetProvider
+import com.example.nauta.NautaRemainingWidgetProvider
 import com.example.widget.AirplaneWidgetProvider
 import com.example.widget.DataWidgetProvider
 import com.example.widget.OperationWidgetProvider
@@ -286,6 +292,95 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                             }
                         }
                     }
+                )
+            }
+
+            GroupTitle("Nauta")
+            AppCard {
+                val nautaTimer by settings.nautaFloatingTimer.flow.collectAsStateWithLifecycle()
+                val nautaRemaining by settings.nautaFloatingRemaining.flow.collectAsStateWithLifecycle()
+                val nautaLogout by settings.nautaFloatingLogout.flow.collectAsStateWithLifecycle()
+                val nautaSpeed by settings.nautaFloatingSpeed.flow.collectAsStateWithLifecycle()
+                // Al activar una opción del botón flotante se pide el permiso de superposición si falta.
+                val nautaToggle = { setting: BoolSetting, on: Boolean ->
+                    setting.value = on
+                    if (on && !Settings.canDrawOverlays(context)) {
+                        Toast.makeText(context, "Activa «Mostrar sobre otras apps» para QvaUtils.", Toast.LENGTH_LONG).show()
+                        openSafely(
+                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+                        )
+                    }
+                }
+                SwitchRow(
+                    icon = Icons.Default.Timer,
+                    iconBg = accents.blueBg,
+                    iconTint = accents.blueFg,
+                    title = "Tiempo transcurrido",
+                    subtitle = "Muestra en el botón flotante cuánto llevas conectado",
+                    checked = nautaTimer,
+                    onCheckedChange = { nautaToggle(settings.nautaFloatingTimer, it) }
+                )
+                Divider16()
+                SwitchRow(
+                    icon = Icons.Default.HourglassBottom,
+                    iconBg = accents.amberBg,
+                    iconTint = accents.amberFg,
+                    title = "Tiempo restante",
+                    subtitle = "Muestra el tiempo que te queda según el portal",
+                    checked = nautaRemaining,
+                    onCheckedChange = { nautaToggle(settings.nautaFloatingRemaining, it) }
+                )
+                Divider16()
+                SwitchRow(
+                    icon = Icons.AutoMirrored.Filled.Logout,
+                    iconBg = accents.amberBg,
+                    iconTint = accents.amberFg,
+                    title = "Botón de salir",
+                    subtitle = "Añade un botón para cerrar sesión al botón flotante (apagado por defecto)",
+                    checked = nautaLogout,
+                    onCheckedChange = { nautaToggle(settings.nautaFloatingLogout, it) }
+                )
+                Divider16()
+                SwitchRow(
+                    icon = Icons.Default.Speed,
+                    iconBg = accents.greenBg,
+                    iconTint = accents.greenFg,
+                    title = "Medidor de velocidad Wi-Fi",
+                    subtitle = "Velocidad de descarga y subida en KB/s o MB/s (apagado por defecto)",
+                    checked = nautaSpeed,
+                    onCheckedChange = { nautaToggle(settings.nautaFloatingSpeed, it) }
+                )
+                Divider16()
+                NavigationRow(
+                    icon = Icons.Default.Wifi,
+                    iconBg = accents.blueBg,
+                    iconTint = accents.blueFg,
+                    title = "Widget de cuenta (3x1 / 4x1)",
+                    subtitle = "Una tarjeta de cuenta: un toque inicia sesión",
+                    onClick = {
+                        if (!WidgetPinner.pin(context, NautaAccountWidgetProvider::class.java)) {
+                            Toast.makeText(context, "Tu launcher no lo permite desde la app. Mantén pulsada la pantalla de inicio → Widgets → QvaUtils (Nauta · Cuenta).", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                )
+                Divider16()
+                NavigationRow(
+                    icon = Icons.Default.HourglassBottom,
+                    iconBg = accents.purpleBg,
+                    iconTint = accents.purpleFg,
+                    title = "Widget de tiempo restante",
+                    subtitle = "Cuenta atrás con botón para actualizar",
+                    onClick = {
+                        if (!WidgetPinner.pin(context, NautaRemainingWidgetProvider::class.java)) {
+                            Toast.makeText(context, "Tu launcher no lo permite desde la app. Mantén pulsada la pantalla de inicio → Widgets → QvaUtils (Nauta · Tiempo restante).", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                )
+                Text(
+                    "Para ocultar el botón flotante arrástralo hasta la parte inferior central; reaparece en la próxima sesión.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                 )
             }
 

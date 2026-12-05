@@ -75,6 +75,7 @@ import com.example.ui.components.SimSwitcherDialog
 import com.example.ui.screens.ConsultasRoute
 import com.example.ui.screens.HerramientasScreen
 import com.example.ui.screens.SECTION_CALLS
+import com.example.ui.screens.SECTION_NAUTA
 import com.example.ui.screens.OperacionesScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.QvaUtilsTheme
@@ -258,7 +259,11 @@ fun QvaUtilsApp() {
                                 text = when (selectedTab) {
                                     TAB_CONSULTAS -> "Consultas"
                                     TAB_OPERACIONES -> "Operaciones"
-                                    else -> if (herramientasSection == SECTION_CALLS) "Herramientas · Llamadas" else "Herramientas"
+                                    else -> when (herramientasSection) {
+                                        SECTION_CALLS -> "Herramientas · Llamadas"
+                                        SECTION_NAUTA -> "Herramientas · Nauta"
+                                        else -> "Herramientas"
+                                    }
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

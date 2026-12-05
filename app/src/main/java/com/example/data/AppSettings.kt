@@ -50,6 +50,11 @@ class AppSettings(context: Context) {
     val vibrateOnUssd = BoolSetting(prefs, "pref_vibration_ussd", false)
     val confirmTransfers = BoolSetting(prefs, "pref_confirm_transfers", true)
     val showUssdCodes = BoolSetting(prefs, "pref_show_ussd_codes", true)
+    // Nauta
+    val nautaFloatingTimer = BoolSetting(prefs, "pref_nauta_floating_timer", true)
+    val nautaFloatingRemaining = BoolSetting(prefs, "pref_nauta_floating_remaining", true)
+    val nautaFloatingLogout = BoolSetting(prefs, "pref_nauta_floating_logout", false)
+    val nautaFloatingSpeed = BoolSetting(prefs, "pref_nauta_floating_speed", false)
     val speedMeter = BoolSetting(prefs, "pref_speed_meter", false)
     val requireAuthForTransfer = BoolSetting(prefs, "pref_require_auth_transfer", false)
 

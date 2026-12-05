@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.INTERNET" /> <!-- Nauta: portal cautivo -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
@@ -50,6 +51,44 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Botón flotante que muestra la velocidad de los datos móviles" />
         </service>
+
+        <!-- Nauta: sesión activa, notificación y botón flotante -->
+        <service
+            android:name=".nauta.NautaService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Mantiene la sesion Nauta y muestra un temporizador y un boton de cierre flotantes" />
+        </service>
+
+        <receiver android:name=".nauta.NautaActionReceiver" android:exported="false" />
+
+        <receiver android:name=".nauta.NautaAccountWidgetProvider" android:exported="true" android:label="@string/nauta_widget_label_account">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/nauta_account_widget_info" />
+        </receiver>
+
+        <receiver android:name=".nauta.NautaRemainingWidgetProvider" android:exported="true" android:label="@string/nauta_widget_label_remaining">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/nauta_remaining_widget_info" />
+        </receiver>
+
+        <activity
+            android:name=".nauta.NautaWidgetConfigActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <receiver
             android:name=".service.BootReceiver"

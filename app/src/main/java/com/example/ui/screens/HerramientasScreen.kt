@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.PhonelinkLock
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -77,6 +78,11 @@ private val TOOL_SECTIONS = listOf(
         SECTION_CALLS, "Llamadas",
         "Llamar, llamadas con *99, privadas y de emergencia",
         Icons.Default.Call
+    ),
+    ToolSection(
+        SECTION_NAUTA, "Nauta",
+        "Conectarte a Wi-Fi NAUTA con tus cuentas, con tiempo y botón flotante",
+        Icons.Default.Wifi
     )
 )
 
@@ -99,6 +105,7 @@ fun HerramientasScreen(
             onBack = { onSectionChange(null) },
             modifier = modifier
         )
+        SECTION_NAUTA -> NautaScreen(onBack = { onSectionChange(null) }, modifier = modifier)
         else -> LazyColumn(
             modifier = modifier,
             state = menuListState,
