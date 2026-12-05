@@ -50,6 +50,7 @@ class AppSettings(context: Context) {
     val vibrateOnUssd = BoolSetting(prefs, "pref_vibration_ussd", false)
     val confirmTransfers = BoolSetting(prefs, "pref_confirm_transfers", true)
     val showUssdCodes = BoolSetting(prefs, "pref_show_ussd_codes", true)
+    val speedMeter = BoolSetting(prefs, "pref_speed_meter", false)
     val requireAuthForTransfer = BoolSetting(prefs, "pref_require_auth_transfer", false)
 
     // Accesibilidad

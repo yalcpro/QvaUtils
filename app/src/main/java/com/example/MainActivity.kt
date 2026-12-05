@@ -89,6 +89,7 @@ class MainActivity : FragmentActivity() {
         // Orientación antes de dibujar, para que no haya un giro visible al abrir.
         requestedOrientation = orientationFor(qvaApp.settings.lockPortrait.value)
         WidgetRefresher.refreshAll(this)
+        com.example.service.SpeedMeterService.sync(this)
         setContent {
             QvaUtilsTheme {
                 AppScale { QvaUtilsApp() }

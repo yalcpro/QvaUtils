@@ -28,3 +28,10 @@ Se añaden desde **Ajustes → Añadir widgets** o desde el menú de widgets del
 
 ## Firma del APK
 El repo incluye `debug.keystore` (alias `androiddebugkey`, contraseña `android`). Todos los APK compilados se firman con esa misma llave, así cada versión se instala como actualización de la anterior. Si Android dice que hay un conflicto con el paquete instalado, es que la versión instalada se firmó con otra llave: desinstálala una sola vez.
+
+## Medidor de velocidad (v1.8)
+Ajustes → Medidor de velocidad (apagado por defecto). Muestra un botón flotante con la velocidad de los datos móviles.
+- Requiere el permiso «Mostrar sobre otras apps» y usa un servicio en primer plano con notificación mínima (botón «Apagar»).
+- Se quita 5 s después de apagar los datos móviles y reaparece al volver a conectarse.
+- Si el promedio (5 s) está por debajo de 600 B/s se oculta; reaparece tras ~4 s de red estable.
+- Arrástralo hasta la zona inferior central para quitarlo (vuelve en la próxima conexión de datos).

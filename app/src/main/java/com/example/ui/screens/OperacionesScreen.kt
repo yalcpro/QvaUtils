@@ -127,7 +127,8 @@ fun OperacionesScreen(
     var transferPin by remember { mutableStateOf("") } // el PIN no se guarda al rotar la pantalla
 
     var hasSavedPin by remember { mutableStateOf(PinVault.hasPin(context)) }
-    var savePin by remember { mutableStateOf(hasSavedPin) }
+    var savePin by remember { mutableStateOf(false) }      // guardar una clave nueva (aún no hay ninguna)
+    var replacePin by remember { mutableStateOf(false) }   // sustituir la guardada por la que se escribe
 
     val phoneOk = targetPhone.length == 8
     val pinOk = transferPin.length == 4
@@ -199,10 +200,15 @@ fun OperacionesScreen(
             val pin = if (usingSavedPin) PinVault.load(context) else transferPin
             if (pin == null || pin.length != 4) {
                 hasSavedPin = false
-                savePin = false
                 Toast.makeText(context, "No se pudo leer la clave guardada. Escríbela de nuevo.", Toast.LENGTH_LONG).show()
             } else {
-                if (requireAuth && savePin && !usingSavedPin && PinVault.save(context, pin)) hasSavedPin = true
+                // Escribir otra clave NO borra la guardada: se usa una sola vez, salvo que se pida reemplazarla.
+                val wantsSave = if (hasSavedPin) replacePin else savePin
+                if (requireAuth && !usingSavedPin && wantsSave && PinVault.save(context, pin)) {
+                    hasSavedPin = true
+                    savePin = false
+                    replacePin = false
+                }
                 request(
                     Operation(
                         title = "Confirmar transferencia",
@@ -369,35 +375,26 @@ fun OperacionesScreen(
                     )
 
                     if (requireAuth) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    val checked = !savePin
-                                    savePin = checked
-                                    if (!checked) {
-                                        PinVault.clear(context)
-                                        hasSavedPin = false
-                                    }
-                                },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
+                        if (hasSavedPin) {
+                            SavePinRow(
+                                checked = true,
+                                label = "Clave guardada en este dispositivo (desmarca para olvidarla)"
+                            ) {
+                                PinVault.clear(context)
+                                hasSavedPin = false
+                                replacePin = false
+                            }
+                            if (transferPin.isNotEmpty()) {
+                                SavePinRow(
+                                    checked = replacePin,
+                                    label = "Reemplazar la clave guardada por esta"
+                                ) { replacePin = it }
+                            }
+                        } else {
+                            SavePinRow(
                                 checked = savePin,
-                                onCheckedChange = { checked ->
-                                    savePin = checked
-                                    if (!checked) {
-                                        PinVault.clear(context)
-                                        hasSavedPin = false
-                                    }
-                                }
-                            )
-                            Text(
-                                if (hasSavedPin) "Clave guardada en este dispositivo"
-                                else "Guardar la clave en este dispositivo",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                                label = "Guardar la clave en este dispositivo"
+                            ) { savePin = it }
                         }
                     }
 
@@ -537,5 +534,18 @@ private fun LazyListScope.planSection(
             onBuy = { onBuy(plan) },
             code = if (showCodes) plan.ussdCode else ""
         )
+    }
+}
+
+@Composable
+private fun SavePinRow(checked: Boolean, label: String, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = onChange)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
     }
 }

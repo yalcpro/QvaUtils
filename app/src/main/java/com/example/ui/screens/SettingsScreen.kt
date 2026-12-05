@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.DashboardCustomize
 import androidx.compose.material.icons.filled.ScreenLockPortrait
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SimCard
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Dialpad
@@ -104,6 +105,29 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val textScale by settings.textScale.flow.collectAsStateWithLifecycle()
     val uiScale by settings.uiScale.flow.collectAsStateWithLifecycle()
     val requireAuth by settings.requireAuthForTransfer.flow.collectAsStateWithLifecycle()
+    val speedMeter by settings.speedMeter.flow.collectAsStateWithLifecycle()
+    var waitingOverlay by remember { mutableStateOf(false) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { /* la notificación es informativa; el medidor funciona aunque se niegue */ }
+
+    // Al volver de la pantalla de permiso "Mostrar sobre otras apps", se activa si ya se concedió.
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && waitingOverlay) {
+                waitingOverlay = false
+                if (Settings.canDrawOverlays(context)) {
+                    settings.speedMeter.value = true
+                    com.example.service.SpeedMeterService.sync(context)
+                } else {
+                    Toast.makeText(context, "Sin el permiso no se puede mostrar el medidor.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var showOperationPicker by remember { mutableStateOf(false) }
 
@@ -226,6 +250,42 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     subtitle = "Muestra el código que se ejecutará en cada operación",
                     checked = showCodes,
                     onCheckedChange = { settings.showUssdCodes.value = it }
+                )
+            }
+
+            GroupTitle("Medidor de velocidad")
+            AppCard {
+                SwitchRow(
+                    icon = Icons.Default.Speed,
+                    iconBg = accents.greenBg,
+                    iconTint = accents.greenFg,
+                    title = "Medidor flotante de datos móviles",
+                    subtitle = "Botón flotante con la velocidad mientras uses datos móviles. Arrástralo abajo al centro para quitarlo. Se oculta si la velocidad es menor de 600 B/s",
+                    checked = speedMeter,
+                    onCheckedChange = { enabled ->
+                        if (!enabled) {
+                            settings.speedMeter.value = false
+                            com.example.service.SpeedMeterService.sync(context)
+                        } else {
+                            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            if (Settings.canDrawOverlays(context)) {
+                                settings.speedMeter.value = true
+                                com.example.service.SpeedMeterService.sync(context)
+                            } else {
+                                waitingOverlay = true
+                                Toast.makeText(
+                                    context,
+                                    "Activa «Mostrar sobre otras apps» para QvaUtils y vuelve.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                openSafely(
+                                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+                                )
+                            }
+                        }
+                    }
                 )
             }
 
