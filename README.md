@@ -25,3 +25,6 @@ Se añaden desde **Ajustes → Añadir widgets** o desde el menú de widgets del
 ## Accesibilidad y herramientas
 - **Ajustes → Accesibilidad:** bloquear la app en vertical (apagado por defecto), ignorar el tamaño de letra del sistema, y escalar por separado la letra y los elementos de la app.
 - **Herramientas:** llamadas normales, con `*99` (cobro revertido a otro móvil nacional), privadas (`#31#`) y de emergencia (104 ambulancia, 105 bomberos, 106 policía).
+
+## Firma del APK
+El repo incluye `debug.keystore` (alias `androiddebugkey`, contraseña `android`). Todos los APK compilados se firman con esa misma llave, así cada versión se instala como actualización de la anterior. Si Android dice que hay un conflicto con el paquete instalado, es que la versión instalada se firmó con otra llave: desinstálala una sola vez.

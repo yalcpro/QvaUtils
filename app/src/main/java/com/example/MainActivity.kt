@@ -74,6 +74,7 @@ import com.example.ui.components.SimSelectorTopBarButton
 import com.example.ui.components.SimSwitcherDialog
 import com.example.ui.screens.ConsultasRoute
 import com.example.ui.screens.HerramientasScreen
+import com.example.ui.screens.SECTION_CALLS
 import com.example.ui.screens.OperacionesScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.QvaUtilsTheme
@@ -187,7 +188,9 @@ fun QvaUtilsApp() {
     // Las listas viven aquí para conservar el desplazamiento al cambiar de pestaña.
     val consultasListState = rememberLazyListState()
     val operacionesListState = rememberLazyListState()
-    val herramientasListState = rememberLazyListState()
+    val herramientasMenuState = rememberLazyListState()
+    val herramientasCallsState = rememberLazyListState()
+    var herramientasSection by rememberSaveable { mutableStateOf<String?>(null) }
 
     if (showSimSwitcher && availableSims.size > 1) {
         SimSwitcherDialog(
@@ -254,7 +257,7 @@ fun QvaUtilsApp() {
                                 text = when (selectedTab) {
                                     TAB_CONSULTAS -> "Consultas"
                                     TAB_OPERACIONES -> "Operaciones"
-                                    else -> "Herramientas"
+                                    else -> if (herramientasSection == SECTION_CALLS) "Herramientas · Llamadas" else "Herramientas"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -348,7 +351,10 @@ fun QvaUtilsApp() {
                 else -> HerramientasScreen(
                     hasPermission = hasCallPermission,
                     onRequestPermission = requestPermissions,
-                    listState = herramientasListState,
+                    section = herramientasSection,
+                    onSectionChange = { herramientasSection = it },
+                    menuListState = herramientasMenuState,
+                    callsListState = herramientasCallsState,
                     modifier = contentModifier
                 )
             }

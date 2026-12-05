@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -16,10 +18,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.LocalHospital
@@ -28,6 +32,7 @@ import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.PhonelinkLock
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -61,6 +66,80 @@ import com.example.ui.components.SectionHeader
 import com.example.ui.components.rememberContactPicker
 import com.example.ui.theme.LocalAccents
 
+/** Identificadores de subsección (se guardan al girar la pantalla). */
+const val SECTION_CALLS = "llamadas"
+
+private data class ToolSection(val id: String, val title: String, val description: String, val icon: ImageVector)
+
+/** Para añadir otra herramienta (QvaNauta, cortafuegos, tasas...): una entrada aquí y su pantalla en el `when`. */
+private val TOOL_SECTIONS = listOf(
+    ToolSection(
+        SECTION_CALLS, "Llamadas",
+        "Llamar, llamadas con *99, privadas y de emergencia",
+        Icons.Default.Call
+    )
+)
+
+/** Menú de Herramientas: lista de subsecciones. `section` = null muestra el menú. */
+@Composable
+fun HerramientasScreen(
+    hasPermission: Boolean,
+    onRequestPermission: () -> Unit,
+    section: String?,
+    onSectionChange: (String?) -> Unit,
+    menuListState: LazyListState,
+    callsListState: LazyListState,
+    modifier: Modifier = Modifier
+) {
+    when (section) {
+        SECTION_CALLS -> LlamadasScreen(
+            hasPermission = hasPermission,
+            onRequestPermission = onRequestPermission,
+            listState = callsListState,
+            onBack = { onSectionChange(null) },
+            modifier = modifier
+        )
+        else -> LazyColumn(
+            modifier = modifier,
+            state = menuListState,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(TOOL_SECTIONS, key = { it.id }, contentType = { "section" }) { tool ->
+                AppCard(modifier = Modifier.clickable { onSectionChange(tool.id) }) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconBadge(tool.icon, LocalAccents.current.blueBg, LocalAccents.current.blueFg)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                tool.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                tool.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            Icons.Outlined.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 private const val PREFIX_COLLECT = "*99"
 private const val PREFIX_PRIVATE = "#31#"
 
@@ -72,14 +151,16 @@ private val EMERGENCIES = listOf(
     Emergency("106", "Policía (PNR)", Icons.Default.Shield)
 )
 
-/** Llamadas normales, con *99, privadas y de emergencia. */
+/** Subsección Llamadas: normales, con *99, privadas y de emergencia. */
 @Composable
-fun HerramientasScreen(
+private fun LlamadasScreen(
     hasPermission: Boolean,
     onRequestPermission: () -> Unit,
     listState: LazyListState,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    BackHandler(onBack = onBack)
     val context = LocalContext.current
     val app = context.qvaApp
     val accents = LocalAccents.current
@@ -139,6 +220,14 @@ fun HerramientasScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item(key = "back", contentType = "back") {
+            TextButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Herramientas")
+            }
+        }
+
         if (!hasPermission) {
             item(key = "permission", contentType = "permission") { PermissionWarningCard(onRequestPermission) }
         }
@@ -258,8 +347,7 @@ fun HerramientasScreen(
                 iconBg = MaterialTheme.colorScheme.errorContainer,
                 iconTint = MaterialTheme.colorScheme.onErrorContainer,
                 title = "Llamadas de emergencia",
-                description = "Toca para abrir el marcador y pulsa llamar. Desde un móvil, algunas fuentes " +
-                    "indican anteponer un 7 (por ejemplo 7104): prueba con el segundo botón si el primero no conecta."
+                description = "Toca el número para abrir el marcador con él listo y pulsa llamar."
             ) {
                 EMERGENCIES.forEach { e ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -280,11 +368,6 @@ fun HerramientasScreen(
                                 contentColor = MaterialTheme.colorScheme.onError
                             )
                         ) { Text(e.number, fontWeight = FontWeight.Bold, maxLines = 1) }
-                        Spacer(Modifier.width(6.dp))
-                        OutlinedButton(
-                            onClick = { openInDialer("7" + e.number) },
-                            shape = RoundedCornerShape(12.dp)
-                        ) { Text("7${e.number}", maxLines = 1) }
                     }
                 }
             }
